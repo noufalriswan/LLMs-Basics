@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How NLP, Transformers, LLMs and RAG connect</title>
+<meta name="claude:search" content="An illustrated explainer showing how Natural Language Processing, the Transformer architecture, Large Language Models and Retrieval-Augmented Generation stack on top of each other. Readers scroll through diagrams of a layered stack, a Transformer pipeline, an attention map, the LLM generation loop and a RAG pipeline, then follow one question through every layer. Drawn like a scientific plate in dark ink with red and blue highlights, with a cheat sheet and a short quiz at the end.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e7e9ee);--mute:light-dark(#4a505c,#a9afbb);
+--line:light-dark(#d5d8de,#2c313b);--P:light-dark(#0b4f8a,#72b2f0);--C:light-dark(#c1121f,#ff6f76);
+--PS:#0b4f8a;--CS:#c1121f;--pt:light-dark(#e7eff8,#14263a);--ct:light-dark(#fbe9ea,#3a1519);--gt:light-dark(#f2f3f5,#1a1e26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Literata,Georgia,serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+main{max-width:1240px;margin:0 auto;padding:0 20px 60px}
+header{max-width:1240px;margin:0 auto;padding:36px 20px 8px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:700;margin:0 0 14px;max-width:20ch}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:0 0 10px}
+h3{font-size:20px;margin:28px 0 8px}
+p{max-width:70ch;margin:0 0 14px}
+.lead{font-size:19px;color:var(--mute);max-width:62ch}
+.lead b{color:var(--ink)}
+nav.scroll{display:flex;gap:6px;padding:10px 20px;max-width:1240px;margin:0 auto;border-block:1px solid var(--line);background:var(--bg)}
+nav a{color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:6px;font-size:15px;white-space:nowrap}
+nav a:hover,nav a:focus-visible{background:var(--gt);outline:2px solid var(--P)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section{padding:44px 0 8px;border-bottom:1px solid var(--line)}
+section:last-of-type{border:0}
+figure{margin:18px 0 22px}
+figure .scroll svg{min-width:760px}
+svg{display:block;width:100%;height:auto;color:var(--ink);font-family:Literata,Georgia,serif}
+figcaption{font-size:15px;color:var(--mute);max-width:75ch;margin-top:8px}
+svg text{fill:currentColor;font-size:13px}
+svg .b{font-weight:700;font-size:16px}
+svg .s{font-size:12.5px;fill:var(--mute)}
+svg .w{fill:#fff}
+svg .ws{fill:#fff;opacity:.85;font-size:12.5px}
+svg .pc{fill:var(--P)}svg .cc{fill:var(--C)}
+.bx{fill:var(--bg);stroke:currentColor;stroke-width:1.4}
+.bp{fill:var(--PS)}.bc{fill:var(--CS)}
+.bt{fill:var(--pt);stroke:var(--P);stroke-width:1.4}
+.bg{fill:var(--gt);stroke:var(--line);stroke-width:1.4}
+.dash{fill:none;stroke:currentColor;stroke-width:1.4;stroke-dasharray:5 4}
+.ln{fill:none;stroke:currentColor;stroke-width:1.5}
+.lc{stroke:var(--C)}.lp{stroke:var(--P)}
+.faint{opacity:.45}
+.chain{list-style:none;padding:0;margin:20px 0;display:grid;gap:12px}
+.chain li{display:grid;grid-template-columns:9em minmax(0,1fr);gap:16px;padding:16px 0;border-top:1px solid var(--line)}
+.chain .k{font-weight:700;font-size:20px}
+.chain .pr{color:var(--C)}
+.chain .so{color:var(--P)}
+.tl{list-style:none;padding:0;margin:16px 0}
+.tl li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:14px;padding:9px 0;border-top:1px solid var(--line)}
+.tl .y{color:var(--mute);font-variant-numeric:tabular-nums}
+.tl .hot{color:var(--C);font-weight:700}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px}
+table{border-collapse:collapse;width:100%;margin:12px 0 20px;font-size:16px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+.yes{color:var(--P);font-weight:600}
+ol.jr{padding-left:1.3em;margin:16px 0}
+ol.jr li{padding:10px 0 10px 6px;border-top:1px solid var(--line);max-width:80ch}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:20px;margin-right:6px;vertical-align:2px}
+.t-app{border:1.4px dashed currentColor}
+.t-rag{background:var(--pt);color:var(--P)}
+.t-tr{background:var(--PS);color:#fff}
+.t-llm{background:var(--CS);color:#fff}
+.t-nlp{background:var(--gt);border:1px solid var(--line)}
+.t-pe{background:var(--ct);color:var(--C)}
+.key{font-size:clamp(22px,3vw,28px);line-height:1.3;font-weight:600;max-width:40ch;padding:18px 0 18px 18px;border-left:4px solid var(--C);margin:18px 0}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+summary:focus-visible{outline:2px solid var(--P)}
+details p{margin:8px 0 4px}
+.note{font-size:14px;color:var(--mute)}
+@media(max-width:600px){.chain li,.tl li{grid-template-columns:minmax(0,1fr);gap:4px}
+table{font-size:13px}.scroll .name{position:sticky;inset-inline-start:0;width:36vw;background:var(--bg)}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* ===== restyle ===== */
+h1,h2,h3,h4,.eb,.kick,nav a,button,.num,summary,th{font-family:Manrope,system-ui,sans-serif}
+.hero{background:radial-gradient(900px 380px at 85% -20%,#1f5fa8 0%,transparent 65%),#0a2540;color:#fff;padding-bottom:64px}
+.hero header{padding-top:46px;padding-bottom:18px}
+.hero h1{font-weight:800;letter-spacing:-.01em;color:#fff}
+.hero .lead{color:#c9d6e8}.hero .lead b{color:#fff}
+.kick{display:inline-block;font-size:14px;font-weight:700;color:#ffb3b8;margin-bottom:14px}
+.hero nav.scroll{background:#0a2540;border:0;border-top:1px solid rgba(255,255,255,.14);gap:8px;padding-block:12px}
+.hero nav a{color:#e6edf7;background:rgba(255,255,255,.08);border-radius:20px;padding:9px 14px;font-weight:600}
+.hero nav a:hover,.hero nav a:focus-visible{background:#fff;color:#0a2540;outline:none}
+#big-picture{position:relative;margin-top:-44px;background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:26px clamp(14px,3vw,30px) 20px;box-shadow:0 24px 60px rgba(10,37,64,.22)}
+#big-picture figure{border:0;padding:0}
+section{border-bottom:0;padding:56px 0 28px}
+section.band{background:var(--band);box-shadow:0 0 0 100vmax var(--band);clip-path:inset(0 -100vmax)}
+:root{--band:light-dark(#f4f7fb,#131821)}
+.sh{display:flex;gap:16px;align-items:flex-start;margin-bottom:18px}
+.num{flex:none;width:52px;height:52px;border-radius:14px;background:var(--sc,#0b4f8a);color:#fff;display:grid;place-items:center;font-size:24px;font-weight:800;box-shadow:0 6px 16px color-mix(in srgb,var(--sc,#0b4f8a) 35%,transparent)}
+.eb{display:inline-block;font-size:13.5px;font-weight:700;color:#fff;background:var(--sc,#0b4f8a);padding:3px 10px;border-radius:20px;margin:2px 0 8px}
+.sh h2{font-weight:800;letter-spacing:-.01em;margin:0 0 4px}
+.sub{color:var(--mute);font-size:17px;margin:0}
+h3{font-weight:700;color:var(--sc,var(--ink))}
+figure{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:16px}
+figcaption{padding:0 4px}
+.key{border-left:6px solid #c1121f;background:color-mix(in srgb,#c1121f 7%,var(--bg));border-radius:0 14px 14px 0;padding:18px 22px;max-width:none;font-family:Manrope,sans-serif;font-weight:700}
+.chain li{background:var(--bg);border:1px solid var(--line);border-left:5px solid var(--sc,#0b4f8a);border-radius:12px;padding:16px 18px}
+.chain .k{font-family:Manrope,sans-serif;color:var(--sc,var(--ink))}
+.tl li{border-top:1px solid var(--line)}
+.tl .hot{color:#c1121f}
+table{background:var(--bg);border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+th{background:color-mix(in srgb,var(--sc,#0b4f8a) 12%,var(--bg));color:var(--ink);padding:12px 14px}
+td{padding:11px 14px}
+ol.jr li{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:8px 0}
+details{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px 18px;margin:10px 0}
+details[open]{border-color:var(--sc);box-shadow:0 6px 20px rgba(10,37,64,.10)}
+summary{font-weight:700}
+@media(max-width:600px){.num{width:42px;height:42px;font-size:20px;border-radius:12px}#big-picture{margin-top:-36px}}
+
+/* ===== shared notes navbar ===== */
+.topbar{background:#06182b;color:#fff;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;justify-content:space-between;padding:8px max(20px,calc((100% - 1200px)/2))}
+.brand{font-family:Manrope,system-ui,sans-serif;font-weight:800;color:#fff;text-decoration:none;font-size:17px;min-height:44px;display:flex;align-items:center;gap:10px}
+.brand::before{content:"";width:14px;height:14px;border-radius:4px;background:#c1121f;box-shadow:6px 6px 0 #1f5fa8}
+.tnav{display:flex;gap:4px;flex-wrap:wrap}
+.tnav a{color:#c9d6e8;text-decoration:none;padding:10px 14px;border-radius:8px;font-family:Manrope,system-ui,sans-serif;font-weight:600;font-size:15px}
+.tnav a:hover,.tnav a:focus-visible{background:rgba(255,255,255,.12);color:#fff;outline:none}
+.tnav a[aria-current=page]{background:#fff;color:#0a2540}
+.next{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;margin:34px 0 10px}
+.next a{flex:1 1 260px;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg);font-family:Manrope,system-ui,sans-serif}
+.next a:hover,.next a:focus-visible{border-color:#c1121f;outline:none;box-shadow:0 8px 22px rgba(10,37,64,.12)}
+.next small{display:block;color:var(--mute);font-weight:600}
+.next b{font-size:18px}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2038%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22bpg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%237b61ff%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%235b3df5%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20x%3D%220%22%20y%3D%225%22%20width%3D%2233%22%20height%3D%2233%22%20rx%3D%229%22%20fill%3D%22url%28%23bpg%29%22/%3E%3Cpath%20d%3D%22M7.5%2015.2c2.9-1.5%205.9-1.4%208.5.4v13.2c-2.6-1.6-5.6-1.8-8.5-.6z%22%20fill%3D%22%23fff%22/%3E%3Cpath%20d%3D%22M25.5%2015.2c-2.9-1.5-5.9-1.4-8.5.4v13.2c2.6-1.6%205.6-1.8%208.5-.6z%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%226%22%20r%3D%224.6%22%20fill%3D%22%23ffc83d%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.6%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="notes.css">
+</head>
+<body>
+<div class="topbar"><a class="brand" href="index.html"><svg class="logo" viewBox="0 0 38 38" aria-hidden="true"><defs><linearGradient id="bpg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b61ff"/><stop offset="1" stop-color="#5b3df5"/></linearGradient></defs><rect x="0" y="5" width="33" height="33" rx="9" fill="url(#bpg)"/><path d="M7.5 15.2c2.9-1.5 5.9-1.4 8.5.4v13.2c-2.6-1.6-5.6-1.8-8.5-.6z" fill="#fff"/><path d="M25.5 15.2c-2.9-1.5-5.9-1.4-8.5.4v13.2c2.6-1.6 5.6-1.8 8.5-.6z" fill="#fff"/><circle class="sun" cx="32" cy="6" r="4.6" fill="#ffc83d" stroke="#fff" stroke-width="1.6"/></svg><span>Brightpath <b>Academy</b></span></a><nav class="tnav" aria-label="Notes"><a href="index.html">Home</a><a href="nlp-transformers-llm-rag.html" aria-current="page">NLP → RAG</a><a href="AI-Concept.html">AI in real time</a></nav></div>
+<div class="hero">
+
+<header>
+<span class="kick">AI Engineering Notes · Concepts</span>
+<h1>NLP is the goal, the Transformer is the engine, an LLM is that engine trained, and RAG hands it your notes</h1>
+<p class="lead">They are not four rival technologies. They are <b>four layers of one stack</b>. Each layer exists because the one below it hit a limit. Read the diagram from the bottom up.</p>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#big-picture">Big picture</a><a href="#why">Why they connect</a><a href="#nlp">NLP</a><a href="#transformer">Transformer</a><a href="#llm">LLM</a><a href="#rag">RAG</a><a href="#journey">One question's journey</a><a href="#cheat-sheet">Cheat sheet</a><a href="#quiz">Quiz</a>
+</nav>
+</div>
+
+<main>
+
+<section id="big-picture" style="--sc:#0a2540">
+<div class="sh"><span class="num">▲</span><div><span class="eb">The big picture</span><h2>One stack, five layers</h2><p class="sub">Read from the bottom up: each layer is built on the one below it.</p></div></div>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 960 440" role="img" aria-label="A stack of five layers. From the bottom: NLP, the field; Transformer, the architecture; LLM, a trained Transformer; RAG, which feeds the LLM your documents; and your AI app on top.">
+  <!-- App -->
+  <rect class="dash" x="210" y="10" width="220" height="60" rx="8"/>
+  <text class="b" x="320" y="36" text-anchor="middle">Your AI app</text>
+  <text class="s" x="320" y="56" text-anchor="middle">Study Buddy, ChatGPT, Copilot</text>
+  <!-- RAG -->
+  <rect class="bt" x="160" y="84" width="320" height="76" rx="8"/>
+  <text class="b pc" x="320" y="116" text-anchor="middle">RAG</text>
+  <text class="s" x="320" y="138" text-anchor="middle">Retrieval-Augmented Generation</text>
+  <!-- LLM -->
+  <rect class="bc" x="110" y="174" width="420" height="76" rx="8"/>
+  <text class="b w" x="320" y="206" text-anchor="middle">LLM</text>
+  <text class="ws" x="320" y="228" text-anchor="middle">Large Language Model: GPT, Claude, Qwen, Llama</text>
+  <!-- Transformer -->
+  <rect class="bp" x="60" y="264" width="520" height="76" rx="8"/>
+  <text class="b w" x="320" y="296" text-anchor="middle">Transformer</text>
+  <text class="ws" x="320" y="318" text-anchor="middle">Neural-network architecture, invented in 2017</text>
+  <!-- NLP -->
+  <rect class="bg" x="10" y="354" width="620" height="76" rx="8"/>
+  <text class="b" x="320" y="386" text-anchor="middle">NLP</text>
+  <text class="s" x="320" y="408" text-anchor="middle">Natural Language Processing: the whole field</text>
+  <!-- leader lines -->
+  <g class="ln faint"><line x1="430" y1="40" x2="676" y2="40"/><line x1="480" y1="122" x2="676" y2="122"/><line x1="530" y1="212" x2="676" y2="212"/><line x1="580" y1="302" x2="676" y2="302"/><line x1="630" y1="392" x2="676" y2="392"/></g>
+  <g><circle cx="676" cy="40" r="3.5"/><circle cx="676" cy="122" r="3.5"/><circle cx="676" cy="212" r="3.5"/><circle cx="676" cy="302" r="3.5"/><circle cx="676" cy="392" r="3.5"/></g>
+  <text class="b" x="690" y="36" style="font-size:15px">What users touch</text>
+  <text class="s" x="690" y="56">Your FastAPI + React Study Buddy</text>
+  <text class="b pc" x="690" y="118" style="font-size:15px">An open-book exam</text>
+  <text class="s" x="690" y="138">Looks up your notes, then answers</text>
+  <text class="b cc" x="690" y="208" style="font-size:15px">A topper who read the library</text>
+  <text class="s" x="690" y="228">Predicts the next word, extremely well</text>
+  <text class="b pc" x="690" y="298" style="font-size:15px">How that brain reads</text>
+  <text class="s" x="690" y="318">Attention: every word sees every word</text>
+  <text class="b" x="690" y="388" style="font-size:15px">The subject itself</text>
+  <text class="s" x="690" y="408">Computers + human language</text>
+</svg>
+</div>
+<figcaption>Each layer is built on the one below it. RAG uses an LLM, an LLM is a trained Transformer, and a Transformer is one method within NLP. The right-hand column gives a student analogy for each layer.</figcaption>
+</figure>
+<p class="key">An LLM is a Transformer that has been trained on a huge amount of text. RAG is not a model at all. It is a way of using an LLM.</p>
+</section>
+
+<section id="why" class="band" style="--sc:#475569">
+<div class="sh"><span class="num">↑</span><div><span class="eb">Why they connect</span><h2>Why they connect: each layer fixes the last one's problem</h2><p class="sub">Each layer exists because the one below hit a wall.</p></div></div>
+<p>The stack was built in this order because every step ran into a wall.</p>
+<ol class="chain">
+<li><div class="k">NLP</div><div><b>Goal:</b> make computers read, understand and write human language.<br><span class="pr">Problem:</span> older models (RNNs) read one word at a time. They forgot the start of long sentences and trained slowly, because step 5 had to wait for step 4.</div></li>
+<li><div class="k">Transformer</div><div><span class="so">Fix (2017, paper "Attention Is All You Need"):</span> read <b>all the words at once</b>, and let each word pay attention to every other word. Context is kept, and training runs in parallel on GPUs.<br><span class="pr">New possibility:</span> parallel training means you can make the model much bigger and feed it much more data.</div></li>
+<li><div class="k">LLM</div><div><span class="so">Result:</span> scale a Transformer to billions of parameters and train it on trillions of words to predict the next token. It can now chat, code, summarise and translate with one model.<br><span class="pr">Problem:</span> its knowledge is frozen at a cutoff date, it has never seen <b>your</b> notes, and it sometimes makes things up confidently.</div></li>
+<li><div class="k">RAG</div><div><span class="so">Fix:</span> before answering, <b>search your documents</b> for the relevant pieces and paste them into the prompt. The answers become current, private and backed by sources, and nothing needs retraining.</div></li>
+</ol>
+</section>
+
+<section id="nlp" style="--sc:#475569">
+<div class="sh"><span class="num">1</span><div><span class="eb">Layer 1 · NLP</span><h2>NLP: the field, and the goal everything else serves</h2><p class="sub">60 years of methods for one goal: computers + language.</p></div></div>
+<p>NLP is the branch of AI about human language. It is not one technique. It is the <b>problem</b>, and the methods have changed over 60 years. The Transformer is simply the method that won.</p>
+<div class="two">
+<div>
+<h3>How NLP methods evolved</h3>
+<ol class="tl">
+<li><span class="y">1960s–80s</span><span><b>Hand-written rules.</b> ELIZA: "if the user says <i>sad</i>, reply <i>why are you sad?</i>"</span></li>
+<li><span class="y">1990s–2000s</span><span><b>Statistics.</b> Count words. Spam filters with Naive Bayes.</span></li>
+<li><span class="y">2013</span><span><b>Word embeddings.</b> Words become vectors: king − man + woman ≈ queen.</span></li>
+<li><span class="y">2014–17</span><span><b>RNN / LSTM.</b> Read word by word. Google Translate switched to this in 2016.</span></li>
+<li><span class="y hot">2017</span><span class="hot">Transformer. Attention reads everything at once.</span></li>
+<li><span class="y">2018–20</span><span><b>BERT, GPT-2, GPT-3.</b> Transformers pre-trained on huge amounts of text.</span></li>
+<li><span class="y">2022</span><span><b>ChatGPT.</b> LLMs go mainstream.</span></li>
+<li><span class="y">2023+</span><span><b>RAG, tools, agents.</b> LLMs plus your data plus actions. This is what you are learning to build.</span></li>
+</ol>
+</div>
+<div>
+<h3>Classic NLP tasks</h3>
+<p>Text classification, sentiment analysis, named-entity recognition (finding names and dates), translation, summarisation and question answering.</p>
+<p><b>Before LLMs</b>, each task needed its own model trained on its own labelled data.</p>
+<p><b>With an LLM</b>, one model does all of them. You switch tasks by changing the <b>prompt</b>. Your helpdesk classifier in Module 2, Lesson 2 is a classic NLP task solved with a few-shot prompt instead of a trained classifier.</p>
+<p>That is why "NLP engineer" roles are increasingly becoming "AI engineer" roles.</p>
+</div>
+</div>
+</section>
+
+<section id="transformer" class="band" style="--sc:#0b4f8a">
+<div class="sh"><span class="num">2</span><div><span class="eb">Layer 2 · Transformer</span><h2>Transformer: the engine inside every modern LLM</h2><p class="sub">Tokens in, attention in the middle, next-token odds out.</p></div></div>
+<p>A Transformer turns text into numbers, lets the numbers "talk to each other" through attention, and outputs how likely each possible next token is.</p>
+
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 960 250" role="img" aria-label="Transformer pipeline: text goes to the tokenizer, then token IDs, then embeddings with position, then N Transformer blocks of attention and feed-forward, then next-token probabilities.">
+  <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+  <rect class="bx" x="20" y="40" width="130" height="80" rx="8"/><text class="b" x="85" y="74" text-anchor="middle">Text</text><text class="s" x="85" y="96" text-anchor="middle">what you type</text>
+  <rect class="bx" x="178" y="40" width="130" height="80" rx="8"/><text class="b" x="243" y="74" text-anchor="middle">Tokenizer</text><text class="s" x="243" y="96" text-anchor="middle">split into tokens</text>
+  <rect class="bx" x="336" y="40" width="130" height="80" rx="8"/><text class="b" x="401" y="74" text-anchor="middle">Token IDs</text><text class="s" x="401" y="96" text-anchor="middle">token → number</text>
+  <rect class="bx" x="494" y="40" width="130" height="80" rx="8"/><text class="b" x="559" y="70" text-anchor="middle">Embeddings</text><text class="s" x="559" y="90" text-anchor="middle">number → vector</text><text class="s" x="559" y="108" text-anchor="middle">+ word position</text>
+  <rect class="bp" x="652" y="40" width="130" height="80" rx="8"/><text class="b w" x="717" y="66" text-anchor="middle" style="font-size:14px">Transformer</text><text class="b w" x="717" y="84" text-anchor="middle" style="font-size:14px">blocks × N</text><text class="ws" x="717" y="106" text-anchor="middle">attention + FFN</text>
+  <rect class="bx" x="810" y="40" width="130" height="80" rx="8"/><text class="b" x="875" y="74" text-anchor="middle">Output</text><text class="s" x="875" y="96" text-anchor="middle">next-token odds</text>
+  <g class="ln" marker-end="url(#a1)"><line x1="150" y1="80" x2="176" y2="80"/><line x1="308" y1="80" x2="334" y2="80"/><line x1="466" y1="80" x2="492" y2="80"/><line x1="624" y1="80" x2="650" y2="80"/><line x1="782" y1="80" x2="808" y2="80"/></g>
+  <text x="20" y="24" class="s">Stage</text>
+  <text x="85" y="152" text-anchor="middle">“I love AI”</text>
+  <text x="243" y="152" text-anchor="middle">I | love | AI</text>
+  <text x="401" y="152" text-anchor="middle">40, 3021, 15592</text>
+  <text x="559" y="152" text-anchor="middle">3 × 4096 numbers</text>
+  <text x="717" y="152" text-anchor="middle">words mix context</text>
+  <text x="875" y="152" text-anchor="middle">“!” 41% · “.” 22%</text>
+  <text x="20" y="176" class="s">Example data at each stage (illustrative numbers)</text>
+  <path class="ln faint" d="M178,200 V208 H940 V200"/>
+  <text x="559" y="232" text-anchor="middle" class="cc" style="font-weight:600">An LLM runs this whole pipeline once for every token it writes</text>
+</svg>
+</div>
+<figcaption>The dark blue box is where the "intelligence" lives. It is a stack of identical blocks (for example, 32 in a mid-sized model), and each one refines every word's vector using attention.</figcaption>
+</figure>
+
+<h3>Attention: the one idea that made Transformers win</h3>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 960 262" role="img" aria-label="Attention map for the word she in the sentence The student skipped class because she was sick. The strongest link, 61 percent, goes to student.">
+  <g class="ln faint">
+    <path d="M640,196 Q350,-24 60,196" stroke-width="1.4"/>
+    <path d="M640,196 Q467,65 295,196" stroke-width="1.7"/>
+    <path d="M640,196 Q525,109 410,196" stroke-width="2"/>
+    <path d="M640,196 Q580,150 520,196" stroke-width="1.8"/>
+    <path d="M640,196 Q690,158 740,196" stroke-width="1.8"/>
+    <path d="M640,196 Q740,120 840,196" stroke-width="2.7"/>
+  </g>
+  <path class="ln lc" d="M640,196 Q405,17 170,196" stroke-width="9"/>
+  <text x="405" y="92" text-anchor="middle" class="cc" style="font-weight:700">“she” → “student”</text>
+  <g style="font-size:19px">
+    <text x="60" y="222" text-anchor="middle" style="font-size:19px">The</text>
+    <text x="170" y="222" text-anchor="middle" class="cc" style="font-size:19px;font-weight:700">student</text>
+    <text x="295" y="222" text-anchor="middle" style="font-size:19px">skipped</text>
+    <text x="410" y="222" text-anchor="middle" style="font-size:19px">class</text>
+    <text x="520" y="222" text-anchor="middle" style="font-size:19px">because</text>
+    <text x="640" y="222" text-anchor="middle" class="cc" style="font-size:19px;font-weight:700;text-decoration:underline">she</text>
+    <text x="740" y="222" text-anchor="middle" style="font-size:19px">was</text>
+    <text x="840" y="222" text-anchor="middle" style="font-size:19px">sick</text>
+  </g>
+  <g class="s"><text x="60" y="248" text-anchor="middle" class="s">3%</text><text x="170" y="248" text-anchor="middle" class="cc" style="font-weight:700">61%</text><text x="295" y="248" text-anchor="middle" class="s">5%</text><text x="410" y="248" text-anchor="middle" class="s">7%</text><text x="520" y="248" text-anchor="middle" class="s">6%</text><text x="740" y="248" text-anchor="middle" class="s">6%</text><text x="840" y="248" text-anchor="middle" class="s">12%</text></g>
+</svg>
+</div>
+<figcaption>When the model processes "she", attention scores every other word for relevance (illustrative numbers). "student" wins, so the model knows who "she" is. Thicker lines mean more attention. Every word does this at the same time.</figcaption>
+</figure>
+
+<h3>What changed: RNN vs Transformer</h3>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 960 250" role="img" aria-label="On the left, an RNN processes five words in a chain, one after another. On the right, a Transformer connects all five words to each other at the same time.">
+  <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+  <text class="b" x="220" y="30" text-anchor="middle">RNN, before 2017</text>
+  <text class="s" x="220" y="52" text-anchor="middle">reads in order; word 5 waits for word 4</text>
+  <text class="b pc" x="720" y="30" text-anchor="middle">Transformer, 2017 onward</text>
+  <text class="s" x="720" y="52" text-anchor="middle">every word links to every word, in parallel</text>
+  <g class="ln" marker-end="url(#a2)"><line x1="76" y1="170" x2="122" y2="170"/><line x1="156" y1="170" x2="202" y2="170"/><line x1="236" y1="170" x2="282" y2="170"/><line x1="316" y1="170" x2="362" y2="170"/></g>
+  <g class="bx"><circle cx="60" cy="170" r="16"/><circle cx="140" cy="170" r="16"/><circle cx="220" cy="170" r="16"/><circle cx="300" cy="170" r="16"/><circle cx="380" cy="170" r="16"/></g>
+  <g text-anchor="middle"><text x="60" y="175">1</text><text x="140" y="175">2</text><text x="220" y="175">3</text><text x="300" y="175">4</text><text x="380" y="175">5</text></g>
+  <g class="ln lp" stroke-width="1.3">
+    <path d="M560,154 Q600,118 640,154"/><path d="M640,154 Q680,118 720,154"/><path d="M720,154 Q760,118 800,154"/><path d="M800,154 Q840,118 880,154"/>
+    <path d="M560,154 Q640,82 720,154"/><path d="M640,154 Q720,82 800,154"/><path d="M720,154 Q800,82 880,154"/>
+    <path d="M560,154 Q680,46 800,154"/><path d="M640,154 Q760,46 880,154"/>
+    <path d="M560,154 Q720,10 880,154"/>
+  </g>
+  <g class="bt"><circle cx="560" cy="170" r="16"/><circle cx="640" cy="170" r="16"/><circle cx="720" cy="170" r="16"/><circle cx="800" cy="170" r="16"/><circle cx="880" cy="170" r="16"/></g>
+  <g text-anchor="middle"><text x="560" y="175">1</text><text x="640" y="175">2</text><text x="720" y="175">3</text><text x="800" y="175">4</text><text x="880" y="175">5</text></g>
+  <text class="s" x="220" y="220" text-anchor="middle">5 sequential steps · early words fade</text>
+  <text class="s" x="720" y="220" text-anchor="middle">1 parallel step · nothing is forgotten</text>
+  <line class="ln faint" x1="480" y1="20" x2="480" y2="230"/>
+</svg>
+</div>
+<figcaption>This difference explains the rest of the stack. Parallel processing let researchers train on GPUs at enormous scale, and that scale is what turned Transformers into LLMs.</figcaption>
+</figure>
+<p class="note">Detail for later (Module 7): the original 2017 Transformer had an encoder and a decoder. GPT-style LLMs use only the decoder, which generates text. BERT-style models use only the encoder, which understands text, and that is what RAG's embedding models are built on.</p>
+</section>
+
+<section id="llm" style="--sc:#c1121f">
+<div class="sh"><span class="num">3</span><div><span class="eb">Layer 3 · LLM</span><h2>LLM: a Transformer trained at enormous scale</h2><p class="sub">Same architecture, enormous scale, three training stages.</p></div></div>
+<p>"Large" means billions of parameters, the numbers inside the Transformer blocks, learned from trillions of tokens of text. The architecture is the same as above; the size and the training are what make it an LLM.</p>
+
+<h3>How an LLM is made</h3>
+<ol class="chain">
+<li><div class="k">1. Pre-training</div><div>Show it a huge amount of text from the internet, books and code. Its only task is <b>predict the next token</b>, repeated trillions of times over months on thousands of GPUs. The result knows language and facts, but it only <i>continues</i> text; it does not follow instructions.</div></li>
+<li><div class="k">2. Instruction tuning</div><div>Train it further on thousands of examples of "question → good answer", so that it learns to <b>follow instructions</b> instead of rambling on.</div></li>
+<li><div class="k">3. Preference tuning</div><div>Humans (or AI) rank pairs of answers, and the model learns which kind of answer people prefer: helpful, honest and safe (RLHF). The result is the <b>chat model</b> you call through the API.</div></li>
+</ol>
+
+<h3>How an LLM writes: one token at a time, in a loop</h3>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 960 232" role="img" aria-label="Generation loop: the text so far goes into the LLM, which predicts one next token; the token is appended to the text, and the loop repeats.">
+  <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+  <rect class="bx" x="20" y="30" width="300" height="100" rx="8"/>
+  <text class="b" x="170" y="68" text-anchor="middle">Text so far</text>
+  <text x="170" y="96" text-anchor="middle">“Recursion is when a function”</text>
+  <rect class="bc" x="380" y="30" width="200" height="100" rx="8"/>
+  <text class="b w" x="480" y="70" text-anchor="middle" style="font-size:20px">LLM</text>
+  <text class="ws" x="480" y="96" text-anchor="middle">scores every possible token</text>
+  <rect class="bx" x="640" y="30" width="300" height="100" rx="8"/>
+  <text class="b" x="790" y="68" text-anchor="middle">Next token</text>
+  <text x="790" y="96" text-anchor="middle">“ calls”  (picked from the odds)</text>
+  <g class="ln" marker-end="url(#a3)"><line x1="320" y1="80" x2="378" y2="80"/><line x1="580" y1="80" x2="638" y2="80"/></g>
+  <polyline class="ln lc" points="790,130 790,180 170,180 170,132" marker-end="url(#a3)" stroke-width="2"/>
+  <text x="480" y="172" text-anchor="middle" class="cc" style="font-weight:600">append it and go again</text>
+  <text x="480" y="214" text-anchor="middle" class="s">This loop is what you watched stream word by word in Module 1, Lesson 3. One loop = one output token = what you pay for.</text>
+</svg>
+</div>
+<figcaption>An LLM never writes a whole answer at once. It predicts one token, adds it to the text and predicts again, until it produces a stop token or reaches max_tokens.</figcaption>
+</figure>
+
+<h3>What an LLM can't do alone, and what RAG fixes</h3>
+<table class="stack">
+<thead><tr><th>Limit</th><th>Example</th><th>Does RAG fix it?</th></tr></thead>
+<tbody>
+<tr><td>Knowledge cutoff</td><td>Doesn't know this semester's exam dates</td><td class="yes">Yes: retrieve the latest notice</td></tr>
+<tr><td>No private data</td><td>Has never seen your OS lecture notes</td><td class="yes">Yes: that is RAG's main job</td></tr>
+<tr><td>Hallucination</td><td>Invents a plausible but wrong definition</td><td class="yes">Greatly reduced: answers from real text, with sources</td></tr>
+<tr><td>Limited context window</td><td>Can't fit your entire 2,000-page syllabus in the prompt</td><td class="yes">Yes: sends only the 3–5 most relevant chunks</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="rag" class="band" style="--sc:#0f766e">
+<div class="sh"><span class="num">4</span><div><span class="eb">Layer 4 · RAG</span><h2>RAG: turn the closed-book exam into an open-book exam</h2><p class="sub">Index once, then retrieve and generate for every question.</p></div></div>
+<p>RAG happens in two phases. First you <b>index</b> your documents once. Then, for every question, you <b>retrieve</b> the relevant pieces and let the LLM <b>generate</b> an answer from them.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 960 430" role="img" aria-label="RAG pipeline. Indexing: your notes are split into chunks, turned into vectors by an embedding model and stored in a vector database. Answering: the question is embedded by the same model, the vector database returns the closest chunks, a prompt is built from the question and chunks, and the LLM answers with a source.">
+  <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+  <text x="20" y="40" class="pc" style="font-weight:700;font-size:14px">A. Indexing, done once ahead of time</text>
+  <rect class="bx" x="20" y="56" width="130" height="80" rx="8"/><text class="b" x="85" y="90" text-anchor="middle">Your notes</text><text class="s" x="85" y="112" text-anchor="middle">PDFs, slides</text>
+  <rect class="bx" x="178" y="56" width="130" height="80" rx="8"/><text class="b" x="243" y="90" text-anchor="middle">Split</text><text class="s" x="243" y="112" text-anchor="middle">~300-word chunks</text>
+  <rect class="bp" x="336" y="56" width="130" height="254" rx="8"/>
+  <text class="b w" x="401" y="166" text-anchor="middle">Embedding</text><text class="b w" x="401" y="186" text-anchor="middle">model</text>
+  <text class="ws" x="401" y="212" text-anchor="middle">text → vector</text>
+  <text class="ws" x="401" y="236" text-anchor="middle">(a small</text><text class="ws" x="401" y="252" text-anchor="middle">Transformer)</text>
+  <rect class="bt" x="494" y="56" width="130" height="80" rx="8"/><text class="b pc" x="559" y="90" text-anchor="middle">Vector DB</text><text class="s" x="559" y="112" text-anchor="middle">Chroma, pgvector</text>
+  <text x="660" y="84" class="cc" style="font-weight:600">A Transformer appears twice:</text>
+  <text x="660" y="104" class="s">the embedding model (understands)</text>
+  <text x="660" y="122" class="s">and the LLM (writes).</text>
+  <text x="20" y="210" class="pc" style="font-weight:700;font-size:14px">B. Answering, for every question</text>
+  <rect class="bx" x="20" y="230" width="288" height="80" rx="8"/><text class="b" x="164" y="264" text-anchor="middle">Question</text><text x="164" y="288" text-anchor="middle">“What is a deadlock?”</text>
+  <rect class="bx" x="494" y="230" width="130" height="80" rx="8"/><text class="b" x="559" y="264" text-anchor="middle">Search</text><text class="s" x="559" y="286" text-anchor="middle">3 closest chunks</text>
+  <rect class="bx" x="652" y="230" width="130" height="80" rx="8"/><text class="b" x="717" y="264" text-anchor="middle">Build prompt</text><text class="s" x="717" y="286" text-anchor="middle">question + chunks</text>
+  <rect class="bc" x="810" y="230" width="130" height="80" rx="8"/><text class="b w" x="875" y="264" text-anchor="middle">LLM</text><text class="ws" x="875" y="286" text-anchor="middle">reads, answers</text>
+  <rect class="bt" x="652" y="352" width="288" height="62" rx="8"/><text class="b" x="796" y="378" text-anchor="middle" style="font-size:15px">Answer + source</text><text class="s" x="796" y="400" text-anchor="middle">“…circular wait… (OS notes, p.12)”</text>
+  <g class="ln" marker-end="url(#a4)">
+    <line x1="150" y1="96" x2="176" y2="96"/><line x1="308" y1="96" x2="334" y2="96"/><line x1="466" y1="96" x2="492" y2="96"/>
+    <line x1="308" y1="270" x2="334" y2="270"/><line x1="466" y1="270" x2="492" y2="270"/>
+    <line x1="624" y1="270" x2="650" y2="270"/><line x1="782" y1="270" x2="808" y2="270"/>
+    <line x1="875" y1="310" x2="875" y2="350"/>
+  </g>
+  <line class="ln lp" x1="559" y1="136" x2="559" y2="228" marker-end="url(#a4)" stroke-width="2"/>
+  <text x="570" y="178" class="pc" style="font-weight:600">find nearest</text>
+  <text x="570" y="196" class="pc" style="font-weight:600">vectors</text>
+</svg>
+</div>
+<figcaption>"Vector" here means a list of numbers that captures meaning, so "deadlock" lands close to "circular wait" even though the words differ. The LLM never searches anything itself. Your code does the search and pastes the results into the prompt.</figcaption>
+</figure>
+<p>The "build prompt" step is pure <b>Module 2</b>. You wrap the chunks in <code>&lt;notes&gt;</code> XML tags, tell the model to answer only from them and to cite the page, and say "I don't know" if they don't contain the answer. That is Lessons 1 and 3 in action. You'll build this whole pipeline in <b>Module 3</b>.</p>
+</section>
+
+<section id="journey" style="--sc:#4338ca">
+<div class="sh"><span class="num">→</span><div><span class="eb">All layers together</span><h2>One question's journey through every layer</h2><p class="sub">One Study Buddy question, traced end to end.</p></div></div>
+<p>A student types into your Study Buddy: <i>"What did my OS notes say about deadlocks?"</i></p>
+<ol class="jr">
+<li><span class="tag t-app">App</span>React sends the question to your FastAPI <code>/chat</code> endpoint.</li>
+<li><span class="tag t-rag">RAG: retrieve</span><span class="tag t-tr">Transformer</span>The backend turns the question into a vector with the embedding model, which is itself a small Transformer.</li>
+<li><span class="tag t-rag">RAG: search</span>The vector DB returns the 3 chunks from <code>OS_notes.pdf</code> that are closest in meaning.</li>
+<li><span class="tag t-pe">Prompt engineering</span>The backend builds the prompt: a system prompt with the rules, the chunks inside <code>&lt;notes&gt;</code> tags, and then the question.</li>
+<li><span class="tag t-llm">LLM</span><span class="tag t-tr">Transformer</span>The LLM reads all of it. Attention links "deadlocks" in the question to "circular wait" in page 12 of the notes.</li>
+<li><span class="tag t-llm">LLM</span>It generates the answer token by token, and FastAPI streams each token to React.</li>
+<li><span class="tag t-nlp">NLP</span>Understanding a question and writing a grounded answer in plain English: the whole trip is NLP.</li>
+</ol>
+</section>
+
+<section id="cheat-sheet" class="band" style="--sc:#0a2540">
+<div class="sh"><span class="num">✓</span><div><span class="eb">Revise</span><h2>Cheat sheet</h2><p class="sub">Everything on one screen, plus the common mix-ups.</p></div></div>
+<table class="stack">
+<thead><tr><th>Term</th><th>What it is</th><th>Student analogy</th><th>In this course</th></tr></thead>
+<tbody>
+<tr><td><b>NLP</b></td><td>The field of AI about human language</td><td>The subject "Language"</td><td>Everything you do</td></tr>
+<tr><td><b class="pc">Transformer</b></td><td>A neural-network architecture built on attention</td><td>How the brain reads: the whole page at once</td><td>Module 7: build a tiny one</td></tr>
+<tr><td><b class="cc">LLM</b></td><td>A huge Transformer trained to predict the next token</td><td>A topper who read the entire library, sitting a closed-book exam</td><td>Modules 1–2: you're already using one</td></tr>
+<tr><td><b class="pc">RAG</b></td><td>Retrieve relevant text, put it in the prompt, then generate</td><td>An open-book exam: check your notes, then answer</td><td>Module 3: next up</td></tr>
+</tbody>
+</table>
+
+<h3>Common confusions</h3>
+<table class="stack">
+<thead><tr><th>Question</th><th>Answer</th></tr></thead>
+<tbody>
+<tr><td>Is ChatGPT a Transformer?</td><td>The model inside is one: GPT stands for <b>G</b>enerative <b>P</b>re-trained <b>T</b>ransformer. ChatGPT, the product, is an LLM plus a UI, memory, tools and safety layers.</td></tr>
+<tr><td>RAG or fine-tuning?</td><td>RAG changes what the model <b>reads</b> (the prompt). Fine-tuning changes the model's <b>weights</b>. For new facts, use RAG; for a new style or format, use fine-tuning. Try RAG first, because it is cheaper and easier to update.</td></tr>
+<tr><td>RAG or tools?</td><td>Tools (Module 1, Lesson 5) fetch <b>exact data</b> by calling functions, such as attendance from SQL. RAG fetches <b>text by meaning</b>, such as your notes. Study Buddy will use both.</td></tr>
+<tr><td>Does RAG retrain the model?</td><td>No. The model is unchanged. You only change the text you send it.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="quiz" style="--sc:#c1121f">
+<div class="sh"><span class="num">?</span><div><span class="eb">Check yourself</span><h2>Quick quiz</h2><p class="sub">Tap a question to reveal the answer.</p></div></div>
+<details><summary>1. Which of the four is not a model at all?</summary><p><b>RAG.</b> It is a system pattern (retrieve, then build the prompt, then generate) wrapped around an LLM.</p></details>
+<details><summary>2. Why did Transformers replace RNNs?</summary><p>They process all the words <b>in parallel</b> with attention. That keeps long-range context and makes training on GPUs fast enough to reach LLM scale.</p></details>
+<details><summary>3. Your LLM answers wrongly about this week's lab deadline. Fine-tune it or use RAG?</summary><p><b>RAG.</b> The problem is a missing, changing fact. Retrieve the latest notice and put it in the prompt. Fine-tuning would be slow and costly, and it would be out of date again next week.</p></details>
+<details><summary>4. Where does a Transformer appear in a RAG system?</summary><p><b>Twice:</b> in the embedding model, which turns text into vectors for search, and in the LLM, which writes the answer.</p></details>
+<div class="next"><a href="index.html"><small>← Previous</small><b>All notes</b></a><a href="AI-Concept.html" style="text-align:right"><small>Next note →</small><b>AI in real time</b></a></div>
+</section>
+
+</main>
+<footer class="site-foot">
+<div class="foot-in">
+<div class="fbrand"><a class="brand" href="index.html"><svg class="logo" viewBox="0 0 38 38" aria-hidden="true"><defs><linearGradient id="bpgf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b61ff"/><stop offset="1" stop-color="#5b3df5"/></linearGradient></defs><rect x="0" y="5" width="33" height="33" rx="9" fill="url(#bpgf)"/><path d="M7.5 15.2c2.9-1.5 5.9-1.4 8.5.4v13.2c-2.6-1.6-5.6-1.8-8.5-.6z" fill="#fff"/><path d="M25.5 15.2c-2.9-1.5-5.9-1.4-8.5.4v13.2c2.6-1.6 5.6-1.8 8.5-.6z" fill="#fff"/><circle class="sun" cx="32" cy="6" r="4.6" fill="#ffc83d" stroke="#fff" stroke-width="1.6"/></svg><span>Brightpath <b>Academy</b></span></a>
+<p>Visual notes for becoming an AI engineer: diagrams, plain-English explanations and sample outputs, tied to real code.</p><p class="ftag">From B.E. CSE to AI engineer, one module at a time.</p></div>
+<div class="fcol"><h4>Notes</h4><ul><li><a href="index.html">Home</a></li><li><a href="nlp-transformers-llm-rag.html">NLP, Transformers, LLMs and RAG</a></li><li><a href="AI-Concept.html">How an AI answers in real time</a></li></ul></div><div class="fcol"><h4>Jump to</h4><ul><li><a href="nlp-transformers-llm-rag.html#big-picture">The big picture</a></li><li><a href="nlp-transformers-llm-rag.html#transformer">Transformer and attention</a></li><li><a href="nlp-transformers-llm-rag.html#rag">RAG pipeline</a></li><li><a href="AI-Concept.html#live">Live streaming demo</a></li><li><a href="AI-Concept.html#streaming">Server-sent events</a></li></ul></div><div class="fcol"><h4>Revise</h4><ul><li><a href="index.html#course-map">Course map</a></li><li><a href="nlp-transformers-llm-rag.html#cheat-sheet">Cheat sheet</a></li><li><a href="AI-Concept.html#stack">Tech stack</a></li><li><a href="nlp-transformers-llm-rag.html#quiz">Quiz: NLP → RAG</a></li><li><a href="AI-Concept.html#quiz">Quiz: real-time AI</a></li></ul></div>
+</div>
+<div class="foot-bar"><span>© 2027 Brightpath Academy · AI Engineering Notes</span><span class="fnote">Timings and numbers are illustrative unless marked as measured.</span><button class="totop" type="button">Back to top ↑</button></div>
+</footer>
+<script src="notes.js"></script>
+</body>
+</html>

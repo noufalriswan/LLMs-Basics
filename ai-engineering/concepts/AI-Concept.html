@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How an AI answers in real time</title>
+<meta name="claude:search" content="An interactive explainer that follows one chat message from the browser through a FastAPI backend, the LLM API and a GPU server, and back as a live token stream. Press Send to watch each stage light up while the answer streams in beside the raw server-sent events, with a switch between cloud and slow-laptop speed. Sections cover prompt assembly, tokenization, prefill and decode with the KV cache, sampling, SSE streaming, latency and the tech stack, each with a diagram, a plain-language explanation and sample output.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e7e9ee);--mute:light-dark(#4a505c,#a9afbb);
+--line:light-dark(#d5d8de,#2c313b);--P:light-dark(#0b4f8a,#72b2f0);--C:light-dark(#c1121f,#ff6f76);
+--PS:#0b4f8a;--CS:#c1121f;--pt:light-dark(#e7eff8,#14263a);--ct:light-dark(#fbe9ea,#3a1519);--gt:light-dark(#f2f3f5,#1a1e26);
+--code:light-dark(#f5f6f8,#161a21)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Literata,Georgia,serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+header,main{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding-top:34px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 12px;max-width:22ch}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:0 0 10px}
+h3{font-size:19px;margin:22px 0 8px}
+p{max-width:70ch;margin:0 0 14px}
+.lead{font-size:19px;color:var(--mute);max-width:64ch}
+nav.scroll{display:flex;gap:6px;padding:10px 20px;max-width:1240px;margin:0 auto;border-block:1px solid var(--line);background:var(--bg)}
+nav a{color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:6px;font-size:15px;white-space:nowrap}
+nav a:hover,nav a:focus-visible{background:var(--gt);outline:2px solid var(--P)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section{padding:44px 0 12px;border-bottom:1px solid var(--line)}
+section:last-of-type{border:0}
+figure{margin:16px 0 8px}
+figure .scroll svg{min-width:760px}
+svg{display:block;width:100%;height:auto;color:var(--ink);font-family:Literata,Georgia,serif}
+figcaption{font-size:15px;color:var(--mute);max-width:75ch;margin-top:8px}
+svg text{fill:currentColor;font-size:13px}
+svg .b{font-weight:700;font-size:15px}
+svg .s{font-size:12px;fill:var(--mute)}
+svg .w{fill:#fff}svg .ws{fill:#fff;opacity:.85;font-size:12px}
+svg .pc{fill:var(--P)}svg .cc{fill:var(--C)}
+.bx{fill:var(--bg);stroke:currentColor;stroke-width:1.4}
+.bp{fill:var(--PS)}.bc{fill:var(--CS)}
+.bt{fill:var(--pt);stroke:var(--P);stroke-width:1.4}
+.bg{fill:var(--gt);stroke:var(--line);stroke-width:1.4}
+.ln{fill:none;stroke:currentColor;stroke-width:1.5}
+.lc{stroke:var(--C)}.lp{stroke:var(--P)}.faint{opacity:.45}
+/* live demo */
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 4px}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 18px;border-radius:8px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--P);outline-offset:2px}
+button.go{background:var(--CS);border-color:var(--CS);color:#fff;font-weight:700}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{border:0;min-height:38px;padding:6px 14px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--pt);color:var(--P);font-weight:700}
+.now{font-size:16px;padding:10px 14px;background:var(--gt);border-radius:8px;margin:8px 0 0;min-height:48px}
+.now b{color:var(--C)}
+#live svg .nd{transition:stroke .2s,stroke-width .2s}
+#live svg .nd.on{stroke:var(--C);stroke-width:3.5}
+#live svg .flow{stroke-dasharray:6 6}
+#live svg .flow.on{stroke:var(--C);stroke-width:2.5;animation:dash .6s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-12}}
+#dot{transition:cx .35s ease,cy .35s ease;fill:var(--C)}
+.panes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:16px}
+.pane h4{margin:0 0 6px;font-size:14px;color:var(--mute);font-weight:600}
+.chat{border:1px solid var(--line);border-radius:12px;padding:14px;min-height:220px;display:flex;flex-direction:column;gap:10px}
+.msg{padding:10px 14px;border-radius:14px;max-width:88%;font-size:16px}
+.me{align-self:flex-end;background:var(--PS);color:#fff}
+.ai{align-self:flex-start;background:var(--gt);min-height:44px}
+.cur{display:inline-block;width:8px;height:1.05em;background:var(--C);vertical-align:-2px;margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:13px/1.5 ui-monospace,Consolas,monospace;margin:0}
+#log{height:220px;overflow-y:auto}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.stat{border-top:2px solid var(--ink);padding-top:6px}
+.stat .v{font-size:clamp(22px,3vw,30px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.stat .l{font-size:13px;color:var(--mute)}
+.stat.hot{border-color:var(--C)}.stat.hot .v{color:var(--C)}
+.sample{font-size:13px;color:var(--mute);margin:6px 0 0}
+/* explanation blocks */
+.why{border-left:4px solid var(--P);padding:4px 0 4px 16px;margin:16px 0}
+.why b:first-child{color:var(--P)}
+.out{margin:14px 0 6px}
+.out .h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;font-size:14px;color:var(--mute);font-weight:600}
+.out button{min-height:36px;padding:4px 12px;font-size:14px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px}
+.stack-bar{display:flex;height:46px;border-radius:8px;overflow:hidden;margin:10px 0 6px;border:1px solid var(--line)}
+.stack-bar span{display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden}
+.legend-rows{display:grid;gap:6px;margin:10px 0;font-size:15px}
+.legend-rows div{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center}
+.sw{width:14px;height:14px;border-radius:3px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{border:1.5px solid var(--P);border-radius:8px;padding:6px 10px;text-align:center;font-size:16px;background:var(--pt)}
+.chip small{display:block;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.chip i{font-style:normal;color:var(--mute)}
+.bars{display:grid;gap:8px;margin:12px 0}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:15px}
+.bar .t{height:26px;background:var(--gt);border-radius:4px;overflow:hidden}
+.bar .f{height:100%;background:var(--P)}
+.bar.pick .f{background:var(--CS)}.bar.pick{font-weight:700}
+.bar .n{text-align:right;font-variant-numeric:tabular-nums}
+.tline{display:grid;gap:14px;margin:14px 0}
+.tl-row .lab{display:flex;justify-content:space-between;font-size:15px;margin-bottom:4px;gap:10px}
+.tl-row .trk{display:flex;height:30px;background:var(--gt);border-radius:6px;overflow:hidden}
+.tl-row .trk span{height:100%}
+.k-net{background:#8a909c}.k-pre{background:var(--PS)}.k-dec{background:var(--CS)}
+table{border-collapse:collapse;width:100%;margin:12px 0 20px;font-size:16px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+.key{font-size:clamp(21px,2.8vw,27px);line-height:1.3;font-weight:600;max-width:42ch;padding:14px 0 14px 18px;border-left:4px solid var(--C);margin:18px 0}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+summary:focus-visible{outline:2px solid var(--P)}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{grid-template-columns:6em minmax(0,1fr) 3em}
+table{font-size:13px}.scroll .name{position:sticky;inset-inline-start:0;width:36vw;background:var(--bg)}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){#dot{transition:none}#live svg .flow.on,.cur{animation:none}}
+
+/* ===== restyle ===== */
+h1,h2,h3,h4,.eb,.kick,nav a,button,.stat .v,.num,summary,th{font-family:Manrope,system-ui,sans-serif}
+.hero{background:radial-gradient(900px 380px at 85% -20%,#1f5fa8 0%,transparent 65%),#0a2540;color:#fff;padding-bottom:64px}
+.hero header{padding-top:46px;padding-bottom:18px}
+.hero h1{font-weight:800;letter-spacing:-.01em;color:#fff}
+.hero .lead{color:#c9d6e8}.hero .lead b{color:#fff}
+.kick{display:inline-block;font-size:14px;font-weight:700;color:#ffb3b8;margin-bottom:14px}
+.hero nav.scroll{background:#0a2540;border:0;border-top:1px solid rgba(255,255,255,.14);gap:8px;padding-block:12px}
+.hero nav a{color:#e6edf7;background:rgba(255,255,255,.08);border-radius:20px;padding:9px 14px;font-weight:600}
+.hero nav a:hover,.hero nav a:focus-visible{background:#fff;color:#0a2540;outline:none}
+#live{position:relative;margin-top:-44px;background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:26px clamp(14px,3vw,30px) 20px;box-shadow:0 24px 60px rgba(10,37,64,.22)}
+section{border-bottom:0;padding:56px 0 28px}
+section.band{background:var(--band);box-shadow:0 0 0 100vmax var(--band);clip-path:inset(0 -100vmax)}
+:root{--band:light-dark(#f4f7fb,#131821)}
+.sh{display:flex;gap:16px;align-items:flex-start;margin-bottom:18px}
+.num{flex:none;width:52px;height:52px;border-radius:14px;background:var(--sc,#0b4f8a);color:#fff;display:grid;place-items:center;font-size:24px;font-weight:800;box-shadow:0 6px 16px color-mix(in srgb,var(--sc,#0b4f8a) 35%,transparent)}
+.eb{display:inline-block;font-size:13.5px;font-weight:700;color:#fff;background:var(--sc,#0b4f8a);padding:3px 10px;border-radius:20px;margin:2px 0 8px}
+.sh h2{font-weight:800;letter-spacing:-.01em;margin:0 0 4px}
+.sub{color:var(--mute);font-size:17px;margin:0}
+h3{font-weight:700;color:var(--sc,var(--ink))}
+.why{border:0;border-radius:14px;padding:16px 18px;background:color-mix(in srgb,var(--sc,#0b4f8a) 10%,var(--bg));border-left:5px solid var(--sc,#0b4f8a)}
+.why b:first-child{display:inline-block;color:#fff;background:var(--sc,#0b4f8a);padding:1px 10px;border-radius:20px;font-family:Manrope,sans-serif;font-size:14px;margin-right:6px}
+figure{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:16px}
+#live figure{border:0;padding:0}
+figcaption{padding:0 4px}
+pre{background:#0b1220;color:#dbe4f0;border:0;border-radius:0 0 12px 12px;padding:14px 16px}
+.out{border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(10,37,64,.12)}
+.out .h{margin:0;background:#1b2536;color:#aab7ca;padding:8px 12px 8px 14px;font-family:Manrope,sans-serif}
+.out .h::before{content:"";width:34px;height:10px;flex:none;background:radial-gradient(circle,#ff5f57 4px,transparent 5px) 0 0/12px 10px repeat-x;margin-right:6px}
+.out .h{justify-content:flex-start}.out .h button{margin-left:auto;background:#2b3a52;color:#e6edf7;border:0}
+#log{border-radius:12px;height:240px}
+.chat{background:var(--bg);border-radius:14px}
+.ai{background:color-mix(in srgb,#0b4f8a 9%,var(--bg))}
+.stat{border:0;border-radius:12px;padding:12px 14px;background:var(--band)}
+.stat.hot{background:#c1121f}.stat.hot .v,.stat.hot .l{color:#fff}
+.now{background:color-mix(in srgb,#c1121f 8%,var(--bg));border:1px solid color-mix(in srgb,#c1121f 25%,var(--bg))}
+.key{border-left:6px solid #c1121f;background:color-mix(in srgb,#c1121f 7%,var(--bg));border-radius:0 14px 14px 0;padding:18px 22px;max-width:none;font-family:Manrope,sans-serif;font-weight:700}
+.chip{border-color:var(--sc);background:color-mix(in srgb,var(--sc) 12%,var(--bg));border-radius:10px;font-weight:600}
+.bar .f{background:color-mix(in srgb,var(--sc) 55%,var(--bg))}.bar.pick .f{background:var(--sc)}
+table{background:var(--bg);border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+th{background:color-mix(in srgb,var(--sc,#0b4f8a) 12%,var(--bg));color:var(--ink);padding:12px 14px}
+td{padding:11px 14px}
+details{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px 18px;margin:10px 0}
+details[open]{border-color:var(--sc);box-shadow:0 6px 20px rgba(10,37,64,.10)}
+summary{font-weight:700}
+.sample{font-style:italic}
+@media(max-width:600px){.num{width:42px;height:42px;font-size:20px;border-radius:12px}#live{margin-top:-36px}.stack td{padding-inline-start:8em}}
+
+/* ===== shared notes navbar ===== */
+.topbar{background:#06182b;color:#fff;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;justify-content:space-between;padding:8px max(20px,calc((100% - 1200px)/2))}
+.brand{font-family:Manrope,system-ui,sans-serif;font-weight:800;color:#fff;text-decoration:none;font-size:17px;min-height:44px;display:flex;align-items:center;gap:10px}
+.brand::before{content:"";width:14px;height:14px;border-radius:4px;background:#c1121f;box-shadow:6px 6px 0 #1f5fa8}
+.tnav{display:flex;gap:4px;flex-wrap:wrap}
+.tnav a{color:#c9d6e8;text-decoration:none;padding:10px 14px;border-radius:8px;font-family:Manrope,system-ui,sans-serif;font-weight:600;font-size:15px}
+.tnav a:hover,.tnav a:focus-visible{background:rgba(255,255,255,.12);color:#fff;outline:none}
+.tnav a[aria-current=page]{background:#fff;color:#0a2540}
+.next{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;margin:34px 0 10px}
+.next a{flex:1 1 260px;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg);font-family:Manrope,system-ui,sans-serif}
+.next a:hover,.next a:focus-visible{border-color:#c1121f;outline:none;box-shadow:0 8px 22px rgba(10,37,64,.12)}
+.next small{display:block;color:var(--mute);font-weight:600}
+.next b{font-size:18px}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2038%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22bpg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%237b61ff%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%235b3df5%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20x%3D%220%22%20y%3D%225%22%20width%3D%2233%22%20height%3D%2233%22%20rx%3D%229%22%20fill%3D%22url%28%23bpg%29%22/%3E%3Cpath%20d%3D%22M7.5%2015.2c2.9-1.5%205.9-1.4%208.5.4v13.2c-2.6-1.6-5.6-1.8-8.5-.6z%22%20fill%3D%22%23fff%22/%3E%3Cpath%20d%3D%22M25.5%2015.2c-2.9-1.5-5.9-1.4-8.5.4v13.2c2.6-1.6%205.6-1.8%208.5-.6z%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%226%22%20r%3D%224.6%22%20fill%3D%22%23ffc83d%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.6%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="notes.css">
+</head>
+<body>
+<div class="topbar"><a class="brand" href="index.html"><svg class="logo" viewBox="0 0 38 38" aria-hidden="true"><defs><linearGradient id="bpg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b61ff"/><stop offset="1" stop-color="#5b3df5"/></linearGradient></defs><rect x="0" y="5" width="33" height="33" rx="9" fill="url(#bpg)"/><path d="M7.5 15.2c2.9-1.5 5.9-1.4 8.5.4v13.2c-2.6-1.6-5.6-1.8-8.5-.6z" fill="#fff"/><path d="M25.5 15.2c-2.9-1.5-5.9-1.4-8.5.4v13.2c2.6-1.6 5.6-1.8 8.5-.6z" fill="#fff"/><circle class="sun" cx="32" cy="6" r="4.6" fill="#ffc83d" stroke="#fff" stroke-width="1.6"/></svg><span>Brightpath <b>Academy</b></span></a><nav class="tnav" aria-label="Notes"><a href="index.html">Home</a><a href="nlp-transformers-llm-rag.html">NLP → RAG</a><a href="AI-Concept.html" aria-current="page">AI in real time</a></nav></div>
+
+<div class="hero">
+<header>
+<span class="kick">AI Engineering Notes · Concepts</span>
+<h1>What happens in the second after you press Send</h1>
+<p class="lead">Your message travels from the browser to your backend, then to a GPU, and the answer comes back <b>one token at a time</b> while the model is still writing it. Press Send to watch one request make the trip.</p>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#live">Live demo</a><a href="#request">1 Request</a><a href="#prompt">2 Prompt</a><a href="#tokens">3 Tokens</a><a href="#prefill">4 Prefill and decode</a><a href="#sampling">5 Sampling</a><a href="#streaming">6 Streaming</a><a href="#speed">7 Speed</a><a href="#finish">8 Finish</a><a href="#stack">Tech stack</a><a href="#quiz">Quiz</a>
+</nav>
+</div>
+
+<main>
+
+<!-- ================= LIVE DEMO ================= -->
+<section id="live" style="--sc:#c1121f">
+<div class="sh"><span class="num" style="background:#c1121f">▶</span><div><span class="eb">Live demo · simulated</span><h2>Watch one request make the round trip</h2><p class="sub">Press Send, then follow the red highlight from left to right, and back.</p></div></div>
+<div class="ctl">
+  <button class="go" id="send">Send “Can I skip Monday's class?”</button>
+  <div class="seg" role="group" aria-label="Speed">
+    <button id="m-cloud" aria-pressed="true">Cloud GPU</button>
+    <button id="m-laptop" aria-pressed="false">Your laptop (1.4 tokens/s)</button>
+  </div>
+</div>
+<p class="now" id="now" aria-live="polite">Press Send to follow one request through the system.</p>
+
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 960 250" role="img" aria-label="Request path: browser to FastAPI to LLM API to GPU server, where a tokenizer, prefill and decode loop run. The answer streams back along the lower lane as server-sent events.">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+  <text class="s" x="20" y="22">Request goes right →</text>
+  <text class="s" x="940" y="240" text-anchor="end">← Answer streams back</text>
+  <rect id="n-br" class="bx nd" x="20" y="50" width="150" height="150" rx="10"/>
+  <text class="b" x="95" y="100" text-anchor="middle">Browser</text><text class="s" x="95" y="120" text-anchor="middle">React UI</text>
+  <rect id="n-fa" class="bx nd" x="230" y="50" width="150" height="150" rx="10"/>
+  <text class="b" x="305" y="100" text-anchor="middle">Backend</text><text class="s" x="305" y="120" text-anchor="middle">FastAPI</text>
+  <rect id="n-api" class="bx nd" x="440" y="50" width="150" height="150" rx="10"/>
+  <text class="b" x="515" y="100" text-anchor="middle">LLM API</text><text class="s" x="515" y="120" text-anchor="middle">Claude / Ollama</text>
+  <rect class="bg" x="650" y="50" width="290" height="150" rx="10"/>
+  <text class="b" x="795" y="72" text-anchor="middle">GPU server</text>
+  <rect id="n-tok" class="bx nd" x="662" y="86" width="80" height="80" rx="8"/><text x="702" y="122" text-anchor="middle" style="font-weight:600">Tokenizer</text><text class="s" x="702" y="140" text-anchor="middle">text → IDs</text>
+  <rect id="n-pre" class="bp nd" x="754" y="86" width="82" height="80" rx="8"/><text class="w" x="795" y="122" text-anchor="middle" style="font-weight:600">Prefill</text><text class="ws" x="795" y="140" text-anchor="middle">read prompt</text>
+  <rect id="n-dec" class="bc nd" x="848" y="86" width="82" height="80" rx="8"/><text class="w" x="889" y="122" text-anchor="middle" style="font-weight:600">Decode</text><text class="ws" x="889" y="140" text-anchor="middle">1 token/step</text>
+  <path class="ln" d="M742,126H752M836,126H846" marker-end="url(#ar)"/>
+  <g class="ln" marker-end="url(#ar)"><line x1="170" y1="80" x2="228" y2="80"/><line x1="380" y1="80" x2="438" y2="80"/><line x1="590" y1="80" x2="648" y2="80"/></g>
+  <text class="s" x="200" y="70" text-anchor="middle">POST</text><text class="s" x="410" y="70" text-anchor="middle">HTTPS</text><text class="s" x="620" y="70" text-anchor="middle">route</text>
+  <g class="ln flow" marker-end="url(#ar)"><line id="f3" class="ln flow" x1="650" y1="180" x2="592" y2="180"/><line id="f2" class="ln flow" x1="440" y1="180" x2="382" y2="180"/><line id="f1" class="ln flow" x1="230" y1="180" x2="172" y2="180"/></g>
+  <text class="s" x="620" y="220" text-anchor="middle">SSE</text><text class="s" x="410" y="220" text-anchor="middle">yield</text><text class="s" x="200" y="220" text-anchor="middle">reader</text>
+  <circle id="dot" cx="95" cy="160" r="7" opacity="0"/>
+</svg>
+</div>
+</figure>
+
+<div class="panes">
+  <div class="pane">
+    <h4>What the student sees</h4>
+    <div class="chat"><div class="msg me">Can I skip Monday's class?</div><div class="msg ai" id="bubble"><span id="txt"></span><span class="cur" id="cur" hidden></span></div></div>
+  </div>
+  <div class="pane">
+    <h4>What actually arrives: raw server-sent events</h4>
+    <pre id="log">(waiting for Send)</pre>
+  </div>
+</div>
+<div class="stats">
+  <div class="stat hot"><div class="v" id="s-ttft">–</div><div class="l">Time to first token</div></div>
+  <div class="stat"><div class="v" id="s-n">0</div><div class="l">Tokens received</div></div>
+  <div class="stat"><div class="v" id="s-rate">–</div><div class="l">Tokens per second</div></div>
+  <div class="stat"><div class="v" id="s-t">0.0 s</div><div class="l">Total time</div></div>
+</div>
+<p class="sample">This is a simulated run. The timings are typical values, and "Your laptop" uses the 1.4 tokens/s your machine measured with qwen3.</p>
+<p class="key">The model never has a finished answer to send. It writes one token, sends it immediately, then writes the next one. Streaming simply means showing each token as soon as it exists.</p>
+</section>
+
+<!-- ================= 1 REQUEST ================= -->
+<section id="request" class="band" style="--sc:#475569">
+<div class="sh"><span class="num">1</span><div><span class="eb">Step 1 of 8 · Request</span><h2>Your message leaves the browser</h2><p class="sub">The browser only talks to your backend, and the backend talks to the LLM.</p></div></div>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 960 200" role="img" aria-label="React sends JSON to FastAPI over HTTP. FastAPI adds the API key and sends the full prompt to the LLM API over HTTPS with stream set to true.">
+  <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+  <rect class="bx" x="20" y="50" width="200" height="90" rx="10"/><text class="b" x="120" y="88" text-anchor="middle">React</text><text class="s" x="120" y="110" text-anchor="middle">fetch("/chat")</text>
+  <rect class="bt" x="380" y="50" width="200" height="90" rx="10"/><text class="b pc" x="480" y="88" text-anchor="middle">FastAPI</text><text class="s" x="480" y="110" text-anchor="middle">adds key, builds prompt</text>
+  <rect class="bc" x="740" y="50" width="200" height="90" rx="10"/><text class="b w" x="840" y="88" text-anchor="middle">LLM API</text><text class="ws" x="840" y="110" text-anchor="middle">checks key, queues</text>
+  <g class="ln" marker-end="url(#a1)"><line x1="220" y1="95" x2="378" y2="95"/><line x1="580" y1="95" x2="738" y2="95"/></g>
+  <text x="300" y="82" text-anchor="middle" style="font-weight:600">7 words of JSON</text><text class="s" x="300" y="120" text-anchor="middle">HTTP POST</text>
+  <text x="660" y="82" text-anchor="middle" style="font-weight:600">~1,200 tokens</text><text class="s" x="660" y="120" text-anchor="middle">HTTPS, stream: true</text>
+  <text class="cc" x="480" y="176" text-anchor="middle" style="font-weight:600">The API key lives only here, never in the browser</text>
+</svg>
+</div>
+<figcaption>The browser talks only to your backend. Your backend is the one that talks to the LLM.</figcaption>
+</figure>
+<div class="why"><b>In simple words:</b> the student's browser sends a tiny message to <b>your</b> server. Your server adds the secret API key and everything else the model needs, then calls the LLM API. If the browser called the LLM directly, anyone could open the developer tools and steal your key.</div>
+<div class="two">
+<div class="out"><div class="h">Sample output: browser → FastAPI<button data-copy="o1">Copy</button></div>
+<pre id="o1">POST /chat
+{
+  "session_id": "s_81",
+  "message": "Can I skip Monday's class?"
+}</pre></div>
+<div class="out"><div class="h">Sample output: FastAPI → LLM API<button data-copy="o2">Copy</button></div>
+<pre id="o2">POST https://api.anthropic.com/v1/messages
+x-api-key: sk-ant-•••• (from .env)
+{
+  "model": "claude-opus-5-5",
+  "max_tokens": 1024,
+  "stream": true,
+  "system": "You are Study Buddy...",
+  "tools": [ ...get_attendance... ],
+  "messages": [ ...history...,
+    {"role": "user", "content": "Can I skip Monday's class?"} ]
+}</pre></div>
+</div>
+</section>
+
+<!-- ================= 2 PROMPT ================= -->
+<section id="prompt" class="" style="--sc:#0b4f8a">
+<div class="sh"><span class="num">2</span><div><span class="eb">Step 2 of 8 · Prompt assembly</span><h2>The question is 1% of what the model reads</h2><p class="sub">System rules, tools and history ride along with every message.</p></div></div>
+<div class="stack-bar" role="img" aria-label="Context window: system prompt 300 tokens, tool definitions 420, chat history 460, new question 12.">
+  <span style="width:25.2%;background:#0b4f8a">System</span>
+  <span style="width:35.2%;background:#3a78b5">Tools</span>
+  <span style="width:38.6%;background:#6b7280">Chat history</span>
+  <span style="width:1%;background:#c1121f"></span>
+</div>
+<div class="legend-rows">
+  <div><span class="sw" style="background:#0b4f8a"></span><span>System prompt: role, rules, format (Module 2)</span><b>300</b></div>
+  <div><span class="sw" style="background:#3a78b5"></span><span>Tool definitions: get_attendance, get_timetable (Module 1, Lesson 5)</span><b>420</b></div>
+  <div><span class="sw" style="background:#6b7280"></span><span>Chat history: every earlier turn, resent each time</span><b>460</b></div>
+  <div><span class="sw" style="background:#c1121f"></span><span><b>The new question</b></span><b>12</b></div>
+  <div><span></span><span style="color:var(--mute)">Total input tokens in the context window</span><b>1,192</b></div>
+</div>
+<p class="sample">These token counts are illustrative. With RAG (Module 3), retrieved note chunks would be added here too.</p>
+<div class="why"><b>In simple words:</b> the API remembers nothing, so <b>every</b> request resends the whole package: rules, tools, the full history and the new question. That's why long chats get slower and cost more. The model re-reads everything each time. All of it must fit in the <b>context window</b>, the maximum number of tokens the model can read at once.</div>
+</section>
+
+<!-- ================= 3 TOKENS ================= -->
+<section id="tokens" class="band" style="--sc:#0f766e">
+<div class="sh"><span class="num">3</span><div><span class="eb">Step 3 of 8 · Tokenization</span><h2>Text becomes numbers</h2><p class="sub">The model only understands token IDs.</p></div></div>
+<div class="chips" role="img" aria-label="The question split into seven tokens, each with a numeric ID.">
+  <div class="chip">Can<small>6854</small></div><div class="chip"><i>␣</i>I<small>358</small></div><div class="chip"><i>␣</i>skip<small>10936</small></div><div class="chip"><i>␣</i>Monday<small>7216</small></div><div class="chip">'s<small>596</small></div><div class="chip"><i>␣</i>class<small>538</small></div><div class="chip">?<small>30</small></div>
+</div>
+<p class="sample">The IDs are illustrative. Every model has its own tokenizer and its own vocabulary of roughly 50,000–200,000 tokens. ␣ marks a leading space.</p>
+<div class="why"><b>In simple words:</b> neural networks can only do maths on numbers. The <b>tokenizer</b> cuts text into common pieces (whole words, word-parts or punctuation) and looks up each piece's ID in a fixed dictionary. A rough rule: <b>1 token ≈ ¾ of an English word</b>. You are billed per token, and speed is measured in tokens.</div>
+<div class="out"><div class="h">Sample output: tokenizer</div>
+<pre>text   : "Can I skip Monday's class?"
+tokens : ["Can", " I", " skip", " Monday", "'s", " class", "?"]
+ids    : [6854, 358, 10936, 7216, 596, 538, 30]
+count  : 7 tokens for 5 words</pre></div>
+</section>
+
+<!-- ================= 4 PREFILL / DECODE ================= -->
+<section id="prefill" class="" style="--sc:#4338ca">
+<div class="sh"><span class="num">4</span><div><span class="eb">Step 4 of 8 · Prefill and decode</span><h2>Read everything once, then write one token at a time</h2><p class="sub">Two phases, and the KV cache that links them.</p></div></div>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 960 290" role="img" aria-label="Prefill: all seven prompt tokens enter the Transformer in parallel and fill the KV cache. Decode: the Transformer produces one new token per step, reading the KV cache and adding one entry each step.">
+  <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+  <text class="b pc" x="20" y="26">Phase 1: Prefill, all at once</text>
+  <rect class="bt" x="20" y="42" width="412" height="38" rx="6"/><text x="226" y="66" text-anchor="middle" style="font-weight:600">KV cache: saved work for every prompt token</text>
+  <rect class="bp" x="20" y="102" width="412" height="48" rx="6"/><text class="w" x="226" y="131" text-anchor="middle" style="font-weight:600">Transformer: all tokens in parallel</text>
+  <line class="ln lp" x1="226" y1="102" x2="226" y2="82" marker-end="url(#a2)" stroke-width="2"/>
+  <g class="bx"><rect x="20" y="200" width="52" height="34" rx="5"/><rect x="80" y="200" width="52" height="34" rx="5"/><rect x="140" y="200" width="52" height="34" rx="5"/><rect x="200" y="200" width="52" height="34" rx="5"/><rect x="260" y="200" width="52" height="34" rx="5"/><rect x="320" y="200" width="52" height="34" rx="5"/><rect x="380" y="200" width="52" height="34" rx="5"/></g>
+  <g text-anchor="middle"><text x="46" y="222">Can</text><text x="106" y="222">I</text><text x="166" y="222">skip</text><text x="226" y="222">Mon.</text><text x="286" y="222">'s</text><text x="346" y="222">class</text><text x="406" y="222">?</text></g>
+  <g class="ln" marker-end="url(#a2)"><line x1="46" y1="198" x2="46" y2="152"/><line x1="106" y1="198" x2="106" y2="152"/><line x1="166" y1="198" x2="166" y2="152"/><line x1="226" y1="198" x2="226" y2="152"/><line x1="286" y1="198" x2="286" y2="152"/><line x1="346" y1="198" x2="346" y2="152"/><line x1="406" y1="198" x2="406" y2="152"/></g>
+  <text class="s" x="226" y="262" text-anchor="middle">7 arrows, 1 pass. This is the wait before the first word (TTFT).</text>
+  <line class="ln faint" x1="470" y1="14" x2="470" y2="276"/>
+  <text class="b cc" x="500" y="26">Phase 2: Decode, one token per step</text>
+  <rect class="bt" x="500" y="42" width="440" height="38" rx="6"/><text x="720" y="66" text-anchor="middle" style="font-weight:600">KV cache grows by 1 each step: no re-reading</text>
+  <rect class="bc" x="500" y="102" width="440" height="48" rx="6"/><text class="w" x="720" y="131" text-anchor="middle" style="font-weight:600">Transformer: 1 new token per pass</text>
+  <path class="ln lc" d="M700,100V82M740,82V100" stroke-width="2"/>
+  <text class="s" x="748" y="95">read + add</text>
+  <g class="bx"><rect x="500" y="200" width="76" height="34" rx="5"/><rect x="588" y="200" width="76" height="34" rx="5"/><rect x="676" y="200" width="76" height="34" rx="5"/><rect x="764" y="200" width="76" height="34" rx="5"/><rect x="852" y="200" width="88" height="34" rx="5"/></g>
+  <g text-anchor="middle"><text x="538" y="222">You</text><text x="626" y="222">'ve</text><text x="714" y="222">attended</text><text x="802" y="222">36</text><text x="896" y="222">…</text></g>
+  <g class="ln lc" marker-end="url(#a2)"><line x1="538" y1="152" x2="538" y2="198"/><line x1="626" y1="152" x2="626" y2="198"/><line x1="714" y1="152" x2="714" y2="198"/><line x1="802" y1="152" x2="802" y2="198"/></g>
+  <g class="s" text-anchor="middle"><text x="538" y="252" class="s">step 1</text><text x="626" y="252" class="s">step 2</text><text x="714" y="252" class="s">step 3</text><text x="802" y="252" class="s">step 4</text></g>
+  <text class="s" x="720" y="276" text-anchor="middle">Each step is one full pass and one streamed chunk. This sets the tokens per second.</text>
+</svg>
+</div>
+<figcaption>Prefill is parallel, which makes it fast per token. Decode is sequential, because token 5 can't be computed until token 4 exists. That is why long answers take time, not long questions.</figcaption>
+</figure>
+<div class="why"><b>In simple words:</b> first the model <b>reads</b> your whole prompt in one go (prefill). Then it <b>writes</b> the answer one token at a time (decode). Each new token depends on all the earlier ones. The <b>KV cache</b> is the model's rough notes about everything it has already read, so each step only has to process the <b>one new token</b> instead of re-reading all 1,200. Without it, every step would start over from the beginning.</div>
+<div class="out"><div class="h">Sample output: server timing log</div>
+<pre>prefill : 1,192 input tokens   in 0.42 s   (~2,800 tokens/s, parallel)
+decode  :    39 output tokens  in 0.90 s   (~45 tokens/s, one by one)
+kv cache: 1,192 → 1,231 entries</pre></div>
+</section>
+
+<!-- ================= 5 SAMPLING ================= -->
+<section id="sampling" class="band" style="--sc:#c1121f">
+<div class="sh"><span class="num">5</span><div><span class="eb">Step 5 of 8 · Sampling</span><h2>Choosing the next token from probabilities</h2><p class="sub">Why the same question can be worded differently each time.</p></div></div>
+<p>After “…so you can skip”, the model gives a probability to every token in its vocabulary. Here are the top five:</p>
+<div class="bars" role="img" aria-label="Next-token probabilities: just 46 percent (picked), only 24, 1 18, one 9, other 3.">
+  <div class="bar pick"><span>“ just”</span><div class="t"><div class="f" style="width:46%"></div></div><span class="n">46%</span></div>
+  <div class="bar"><span>“ only”</span><div class="t"><div class="f" style="width:24%"></div></div><span class="n">24%</span></div>
+  <div class="bar"><span>“ 1”</span><div class="t"><div class="f" style="width:18%"></div></div><span class="n">18%</span></div>
+  <div class="bar"><span>“ one”</span><div class="t"><div class="f" style="width:9%"></div></div><span class="n">9%</span></div>
+  <div class="bar"><span>all others</span><div class="t"><div class="f" style="width:3%"></div></div><span class="n">3%</span></div>
+</div>
+<p class="sample">The probabilities are illustrative.</p>
+<div class="why"><b>In simple words:</b> the model doesn't "know" the next word. It produces <b>odds</b> for every possible token, and a <b>sampler</b> picks one, usually a likely one but not always the top. That small randomness is why the same question can get slightly different wording each time, and why your eval scores in Module 2, Lesson 5 varied between runs. Settings such as temperature, where a model allows them, control how adventurous the picking is.</div>
+<div class="out"><div class="h">Sample output: one decode step</div>
+<pre>context : "...To reach 75% of all 60 classes you need 45, so you can skip"
+top-5   : " just" .46 | " only" .24 | " 1" .18 | " one" .09 | ...
+picked  : " just"   → sent to you immediately as one chunk</pre></div>
+</section>
+
+<!-- ================= 6 STREAMING ================= -->
+<section id="streaming" class="" style="--sc:#be185d">
+<div class="sh"><span class="num">6</span><div><span class="eb">Step 6 of 8 · Streaming</span><h2>Each token travels the whole path the moment it exists</h2><p class="sub">Server-sent events, FastAPI yield, React reader.</p></div></div>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 960 360" role="img" aria-label="Sequence diagram with four lifelines: GPU, LLM API, FastAPI and browser. Each token flows from the GPU to the browser as its own slanted arrow, one after another over time, ending with message_stop.">
+  <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+  <g text-anchor="middle"><text class="b" x="110" y="28">GPU</text><text class="b" x="370" y="28">LLM API</text><text class="b pc" x="630" y="28">FastAPI</text><text class="b" x="870" y="28">Browser</text></g>
+  <g class="s" text-anchor="middle"><text x="110" y="46">decode loop</text><text x="370" y="46">SSE events</text><text x="630" y="46">yield chunk</text><text x="870" y="46">append to screen</text></g>
+  <g class="ln faint" stroke-dasharray="4 4"><line x1="110" y1="56" x2="110" y2="340"/><line x1="370" y1="56" x2="370" y2="340"/><line x1="630" y1="56" x2="630" y2="340"/><line x1="870" y1="56" x2="870" y2="340"/></g>
+  <g class="ln lc" marker-end="url(#a3)" stroke-width="1.8">
+    <line x1="110" y1="80" x2="866" y2="104"/><line x1="110" y1="130" x2="866" y2="154"/><line x1="110" y1="180" x2="866" y2="204"/><line x1="110" y1="230" x2="866" y2="254"/>
+  </g>
+  <line class="ln" x1="110" y1="300" x2="866" y2="324" marker-end="url(#a3)"/>
+  <g style="font-weight:600"><text x="124" y="74" class="cc">“You”</text><text x="124" y="124" class="cc">“'ve”</text><text x="124" y="174" class="cc">“ attended”</text><text x="124" y="224" class="cc">“ 36”</text><text x="124" y="294">message_stop</text></g>
+  <text class="s" x="490" y="275" text-anchor="middle">… 34 more chunks …</text>
+  <g class="s"><text x="20" y="84">0.85 s</text><text x="20" y="134">0.87 s</text><text x="20" y="184">0.90 s</text><text x="20" y="234">0.92 s</text><text x="20" y="304">1.75 s</text></g>
+</svg>
+</div>
+<figcaption>Each chunk is a separate small message that passes through every hop in milliseconds. The browser shows "You" long before the model has decided the last word.</figcaption>
+</figure>
+<div class="why"><b>In simple words:</b> without streaming, the student stares at a blank screen until the <b>whole</b> answer is written. With streaming, the connection stays open and the server pushes each token down it as a small <b>server-sent event (SSE)</b>. Your FastAPI <code>yield</code>s each piece onward, and React appends it to the screen. The total time is about the same, but the wait <b>feels</b> much shorter.</div>
+<div class="out"><div class="h">Sample output: raw SSE stream from the LLM API<button data-copy="o3">Copy</button></div>
+<pre id="o3">event: message_start
+data: {"type":"message_start","message":{"id":"msg_01...","usage":{"input_tokens":1192}}}
+
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"You"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"'ve"}}
+
+   ... one delta per chunk ...
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":0}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":39}}
+
+event: message_stop
+data: {"type":"message_stop"}</pre></div>
+<div class="two">
+<div class="out"><div class="h">Your backend: FastAPI passes chunks on<button data-copy="o4">Copy</button></div>
+<pre id="o4">from fastapi.responses import StreamingResponse
+
+@app.post("/chat")
+def chat(req: ChatRequest):
+    def generate():
+        with api.stream(model=MODEL, max_tokens=1024,
+                        messages=build_messages(req)) as stream:
+            for text in stream.text_stream:   # one chunk
+                yield text                    # send it on now
+    return StreamingResponse(generate(),
+                             media_type="text/plain")</pre></div>
+<div class="out"><div class="h">Your frontend: React reads chunks<button data-copy="o5">Copy</button></div>
+<pre id="o5">const res = await fetch("/chat", {
+  method: "POST",
+  headers: {"Content-Type": "application/json"},
+  body: JSON.stringify({ message }),
+});
+const reader = res.body.getReader();
+const decoder = new TextDecoder();
+while (true) {
+  const { done, value } = await reader.read();
+  if (done) break;
+  setAnswer(a => a + decoder.decode(value));  // grow text
+}</pre></div>
+</div>
+<p class="sample">The SDK's <code>text_stream</code> reads the SSE events for you and hands you only the text, which is what you used in Module 1, Lesson 3.</p>
+</section>
+
+<!-- ================= 7 SPEED ================= -->
+<section id="speed" class="band" style="--sc:#c2410c">
+<div class="sh"><span class="num">7</span><div><span class="eb">Step 7 of 8 · Speed</span><h2>The first-word wait and tokens per second</h2><p class="sub">Where the seconds actually go.</p></div></div>
+<div class="tline">
+  <div class="tl-row"><div class="lab"><b>Cloud GPU</b><span>first word 0.85 s · done 1.75 s</span></div>
+    <div class="trk" role="img" aria-label="Cloud: 0.43 seconds network and queue, 0.42 prefill, 0.9 decode."><span class="k-net" style="width:1.4%"></span><span class="k-pre" style="width:1.3%"></span><span class="k-dec" style="width:2.9%"></span></div></div>
+  <div class="tl-row"><div class="lab"><b>Your laptop, qwen3 on an MX230</b><span>first word 3.5 s · done 31.4 s</span></div>
+    <div class="trk" role="img" aria-label="Laptop: 0.2 seconds overhead, 3.3 prefill, 27.9 decode."><span class="k-net" style="width:.6%"></span><span class="k-pre" style="width:10.5%"></span><span class="k-dec" style="width:88.9%"></span></div></div>
+  <div class="legend-rows" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));display:grid">
+    <div><span class="sw k-net"></span><span>Network + queue</span><span></span></div>
+    <div><span class="sw k-pre"></span><span>Prefill (read prompt)</span><span></span></div>
+    <div><span class="sw k-dec"></span><span>Decode (write 39 tokens)</span><span></span></div>
+  </div>
+</div>
+<p class="sample">The bars share one scale and the timings are illustrative. The laptop's decode rate is your measured 1.4 tokens/s.</p>
+<table class="stack">
+<thead><tr><th>Metric</th><th>What it means</th><th>What controls it</th></tr></thead>
+<tbody>
+<tr><td><b>TTFT</b>, time to first token</td><td>How long the user waits before seeing anything</td><td>Network, queue and prefill (longer prompts mean a longer wait)</td></tr>
+<tr><td><b>Tokens per second</b></td><td>How fast the text appears after that</td><td>GPU power, model size, and how many users share the GPU</td></tr>
+<tr><td><b>Total latency</b></td><td>TTFT + output tokens ÷ speed</td><td>Mostly the <b>length of the answer</b></td></tr>
+</tbody>
+</table>
+<div class="why"><b>In simple words:</b> your laptop is not broken. It is a small GPU doing the same maths as a data-centre GPU, about 30–50 times slower. Decode dominates the time, so the single best speed trick is <b>shorter answers</b>. That is exactly what the "under 150 words" constraint in Module 2, Lesson 1 achieves.</div>
+</section>
+
+<!-- ================= 8 FINISH ================= -->
+<section id="finish" class="" style="--sc:#15803d">
+<div class="sh"><span class="num">8</span><div><span class="eb">Step 8 of 8 · Finish</span><h2>Why it stopped, what it cost, what gets saved</h2><p class="sub">stop_reason, usage and chat history.</p></div></div>
+<div class="why"><b>In simple words:</b> the last events tell your backend <b>why</b> the model stopped (<code>stop_reason</code>) and <b>how many tokens</b> were used (<code>usage</code>). Your backend then saves the reply to the chat history, so the next question can include it, and logs the tokens so you can track cost. If <code>stop_reason</code> is <code>tool_use</code>, nothing is finished yet: your code runs the tool and the whole loop starts again (Module 1, Lesson 5).</div>
+<div class="out"><div class="h">Sample output: final message after the stream</div>
+<pre>stop_reason   : end_turn        (finished naturally; max_tokens = cut off, tool_use = wants a tool)
+input_tokens  : 1192
+output_tokens : 39
+saved to DB   : messages(session_id="s_81", role="assistant", content="You've attended 36 of 50...")
+shown to user : "You've attended 36 of 50 classes (72%). To reach 75% of all 60 classes
+                 you need 45, so you can skip just 1 more. Skipping Monday would use it up."</pre></div>
+</section>
+
+<!-- ================= STACK ================= -->
+<section id="stack" class="band" style="--sc:#0a2540">
+<div class="sh"><span class="num">⚙</span><div><span class="eb">Under the hood</span><h2>The technology behind each step</h2><p class="sub">Every layer, the tool that runs it, and where you meet it in this course.</p></div></div>
+<table class="stack">
+<thead><tr><th>Layer</th><th>Technology</th><th>Concept it handles</th><th>Where you met it</th></tr></thead>
+<tbody>
+<tr><td>Frontend</td><td>React, fetch, ReadableStream</td><td>Show chunks as they arrive</td><td>Study Buddy, Step 5</td></tr>
+<tr><td>Backend</td><td>FastAPI, StreamingResponse, <code>yield</code></td><td>Build the prompt, keep the history, run tools, pass the stream on</td><td>Study Buddy, Steps 2–4</td></tr>
+<tr><td>Transport</td><td>HTTPS, JSON, server-sent events</td><td>One request, many small response events</td><td>Module 1, Lesson 3</td></tr>
+<tr><td>LLM API</td><td>Claude Messages API, or Ollama locally</td><td>Keys, rate limits, routing to a GPU</td><td>Module 1</td></tr>
+<tr><td>Serving</td><td>GPUs plus inference engines (such as vLLM or llama.cpp)</td><td>Batching many users together, KV cache</td><td>Module 6</td></tr>
+<tr><td>Model</td><td>Tokenizer + Transformer LLM</td><td>Prefill, decode, next-token probabilities</td><td>Concepts page, Module 7</td></tr>
+<tr><td>Storage</td><td>SQLite or Postgres</td><td>Chat history, usage and cost logs</td><td>Study Buddy, Step 1</td></tr>
+</tbody>
+</table>
+<h3>Key concepts in one line each</h3>
+<table class="stack">
+<thead><tr><th>Concept</th><th>One-line meaning</th></tr></thead>
+<tbody>
+<tr><td><b>Token</b></td><td>A piece of text (about ¾ of a word); the unit of cost and speed</td></tr>
+<tr><td><b>Context window</b></td><td>The most tokens the model can read in one request</td></tr>
+<tr><td><b>Prefill</b></td><td>Reading the whole prompt in one parallel pass</td></tr>
+<tr><td><b>Decode</b></td><td>Writing the answer one token per pass</td></tr>
+<tr><td><b>KV cache</b></td><td>Saved work for earlier tokens, so each step processes only the new one</td></tr>
+<tr><td><b>Sampling</b></td><td>Picking the next token from the probabilities</td></tr>
+<tr><td><b>Streaming / SSE</b></td><td>Sending each token as soon as it exists, over one open connection</td></tr>
+<tr><td><b>TTFT</b></td><td>The wait before the first token appears</td></tr>
+<tr><td><b>Batching</b></td><td>One GPU serving many users' decode steps together</td></tr>
+<tr><td><b>stop_reason / usage</b></td><td>Why the model stopped, and how many tokens you pay for</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="quiz" style="--sc:#c1121f">
+<div class="sh"><span class="num">?</span><div><span class="eb">Check yourself</span><h2>Quick quiz</h2><p class="sub">Tap a question to reveal the answer.</p></div></div>
+<details><summary>1. Why does the first word take longer to appear than each word after it?</summary><p>The first word waits for the network, the queue and <b>prefill</b>, which reads the whole prompt. After that, each token is just one decode step, reusing the KV cache.</p></details>
+<details><summary>2. Does streaming make the total answer finish faster?</summary><p>No, or barely. The total time is about the same. Streaming cuts the <b>perceived</b> wait, because the user starts reading at TTFT instead of at the end.</p></details>
+<details><summary>3. Why must the API key stay in FastAPI and not in React?</summary><p>Anything in the browser can be seen in the developer tools. Your backend adds the key from <code>.env</code>, so it is never sent to users.</p></details>
+<details><summary>4. A chat has 40 turns and each reply gets slower. Why?</summary><p>The API is stateless, so every request resends all 40 turns. More input tokens means a longer prefill (higher TTFT) and a higher cost. The fix is to trim or summarise old history.</p></details>
+<div class="next"><a href="nlp-transformers-llm-rag.html"><small>← Previous</small><b>NLP → RAG</b></a><a href="index.html" style="text-align:right"><small>Next note →</small><b>All notes</b></a></div>
+</section>
+
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const answer = "You've attended 36 of 50 classes (72%). To reach 75% of all 60 classes you need 45, so you can skip just 1 more. Skipping Monday would use it up.";
+const toks = answer.match(/\s?[A-Za-z]+|\s?\d+|'[a-z]+|\s?[^\sA-Za-z\d]/g);
+const MODES = {
+  cloud:  { ttft: 850,  per: 23,  pre: 560 },
+  laptop: { ttft: 3500, per: 714, pre: 560 }
+};
+let mode = 'cloud', timers = [], t0 = 0, tFirst = 0, n = 0, clock = null;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const nodes = ['n-br','n-fa','n-api','n-tok','n-pre','n-dec'];
+const flows = ['f1','f2','f3'];
+
+function light(id){ nodes.forEach(x => $(x).classList.toggle('on', x === id)); }
+function flowOn(on){ flows.forEach(x => $(x).classList.toggle('on', on)); }
+function dot(x, y, show){ const d = $('dot'); d.setAttribute('cx', x); d.setAttribute('cy', y); d.setAttribute('opacity', show ? 1 : 0); }
+function say(html){ $('now').innerHTML = html; }
+function log(ev, data){
+  const L = $('log');
+  L.textContent += 'event: ' + ev + '\ndata: ' + JSON.stringify(data) + '\n\n';
+  L.scrollTop = L.scrollHeight;
+}
+function at(ms, fn){ timers.push(setTimeout(fn, ms)); }
+
+function reset(){
+  timers.forEach(clearTimeout); timers = []; clearInterval(clock);
+  n = 0; $('txt').textContent = ''; $('cur').hidden = true; $('log').textContent = '';
+  $('s-ttft').textContent = '–'; $('s-n').textContent = '0'; $('s-rate').textContent = '–'; $('s-t').textContent = '0.0 s';
+  flowOn(false); light(null); dot(95, 160, false);
+}
+
+function run(){
+  reset();
+  const m = MODES[mode];
+  t0 = performance.now();
+  clock = setInterval(() => { $('s-t').textContent = ((performance.now() - t0) / 1000).toFixed(1) + ' s'; }, 100);
+  light('n-br'); dot(95, 160, true);
+  say('<b>Browser</b>: React sends <code>POST /chat</code> with {"message": "Can I skip Monday\'s class?"}');
+  at(150, () => { light('n-fa'); dot(305, 160, true); say('<b>FastAPI</b>: builds the prompt (system + tools + history + question = 1,192 tokens) and adds the API key'); });
+  at(300, () => { light('n-api'); dot(515, 160, true); say('<b>LLM API</b>: checks the key and routes the request to a free GPU server'); });
+  at(440, () => { light('n-tok'); dot(702, 180, true); say('<b>Tokenizer</b>: text → token IDs [6854, 358, 10936, …]'); });
+  at(m.pre, () => { light('n-pre'); dot(795, 180, true);
+    say('<b>Prefill</b>: the model reads all 1,192 tokens in one parallel pass and fills the KV cache' + (mode === 'laptop' ? ' (slow on an MX230…)' : '')); });
+  at(m.ttft, () => {
+    light('n-dec'); dot(889, 180, false); flowOn(true); $('cur').hidden = false;
+    tFirst = performance.now();
+    $('s-ttft').textContent = ((tFirst - t0) / 1000).toFixed(2) + ' s';
+    say('<b>Decode + stream</b>: one token per step, each sent at once as an SSE event → FastAPI <code>yield</code> → React appends it');
+    log('message_start', { type: 'message_start', message: { usage: { input_tokens: 1192 } } });
+    log('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
+    toks.forEach((tk, i) => at(m.ttft + (i + 1) * m.per, () => {
+      $('txt').textContent += tk; n++;
+      $('s-n').textContent = n;
+      const sec = (performance.now() - tFirst) / 1000;
+      if (sec > 0.05) $('s-rate').textContent = Math.round(n / sec * 10) / 10;
+      log('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: tk } });
+    }));
+    at(m.ttft + (toks.length + 1) * m.per, () => {
+      log('content_block_stop', { type: 'content_block_stop', index: 0 });
+      log('message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: toks.length } });
+      log('message_stop', { type: 'message_stop' });
+      clearInterval(clock); $('s-t').textContent = ((performance.now() - t0) / 1000).toFixed(1) + ' s';
+      $('cur').hidden = true; flowOn(false); light('n-br');
+      say('<b>Done</b>: stop_reason = end_turn, ' + toks.length + ' output tokens. FastAPI saves the reply to the chat history. Press Send to run it again.');
+    });
+  });
+}
+
+$('send').addEventListener('click', run);
+function setMode(mo){
+  mode = mo;
+  $('m-cloud').setAttribute('aria-pressed', mo === 'cloud');
+  $('m-laptop').setAttribute('aria-pressed', mo === 'laptop');
+}
+$('m-cloud').addEventListener('click', () => setMode('cloud'));
+$('m-laptop').addEventListener('click', () => setMode('laptop'));
+
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = 'Copied'; }
+  catch (e) { b.textContent = 'Select and copy'; }
+  setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+}));
+if (reduce) $('dot').style.transition = 'none';
+}
+</script>
+<footer class="site-foot">
+<div class="foot-in">
+<div class="fbrand"><a class="brand" href="index.html"><svg class="logo" viewBox="0 0 38 38" aria-hidden="true"><defs><linearGradient id="bpgf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b61ff"/><stop offset="1" stop-color="#5b3df5"/></linearGradient></defs><rect x="0" y="5" width="33" height="33" rx="9" fill="url(#bpgf)"/><path d="M7.5 15.2c2.9-1.5 5.9-1.4 8.5.4v13.2c-2.6-1.6-5.6-1.8-8.5-.6z" fill="#fff"/><path d="M25.5 15.2c-2.9-1.5-5.9-1.4-8.5.4v13.2c2.6-1.6 5.6-1.8 8.5-.6z" fill="#fff"/><circle class="sun" cx="32" cy="6" r="4.6" fill="#ffc83d" stroke="#fff" stroke-width="1.6"/></svg><span>Brightpath <b>Academy</b></span></a>
+<p>Visual notes for becoming an AI engineer: diagrams, plain-English explanations and sample outputs, tied to real code.</p><p class="ftag">From B.E. CSE to AI engineer, one module at a time.</p></div>
+<div class="fcol"><h4>Notes</h4><ul><li><a href="index.html">Home</a></li><li><a href="nlp-transformers-llm-rag.html">NLP, Transformers, LLMs and RAG</a></li><li><a href="AI-Concept.html">How an AI answers in real time</a></li></ul></div><div class="fcol"><h4>Jump to</h4><ul><li><a href="nlp-transformers-llm-rag.html#big-picture">The big picture</a></li><li><a href="nlp-transformers-llm-rag.html#transformer">Transformer and attention</a></li><li><a href="nlp-transformers-llm-rag.html#rag">RAG pipeline</a></li><li><a href="AI-Concept.html#live">Live streaming demo</a></li><li><a href="AI-Concept.html#streaming">Server-sent events</a></li></ul></div><div class="fcol"><h4>Revise</h4><ul><li><a href="index.html#course-map">Course map</a></li><li><a href="nlp-transformers-llm-rag.html#cheat-sheet">Cheat sheet</a></li><li><a href="AI-Concept.html#stack">Tech stack</a></li><li><a href="nlp-transformers-llm-rag.html#quiz">Quiz: NLP → RAG</a></li><li><a href="AI-Concept.html#quiz">Quiz: real-time AI</a></li></ul></div>
+</div>
+<div class="foot-bar"><span>© 2027 Brightpath Academy · AI Engineering Notes</span><span class="fnote">Timings and numbers are illustrative unless marked as measured.</span><button class="totop" type="button">Back to top ↑</button></div>
+</footer>
+<script src="notes.js"></script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brightpath Academy</title>
+<meta name="claude:search" content="The home page of a set of illustrated study notes for an AI engineering course. It links to two visual explainers: how NLP, Transformers, LLMs and RAG stack together, and how an AI answers a chat message in real time with streaming. It also shows a course map of seven modules with the note that goes with each. Light, airy design with soft floating colour blobs, a sticky glass navbar, animated note cards with small diagrams, and content that slides in as you scroll.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e7e9ee);--mute:light-dark(#4a505c,#a9afbb);
+--line:light-dark(#d5d8de,#2c313b);--band:light-dark(#f4f7fb,#131821);--P:light-dark(#0b4f8a,#72b2f0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Literata,Georgia,serif;overflow-x:clip}
+h1,h2,h3,.eb,.kick,.go,th{font-family:Manrope,system-ui,sans-serif}
+main,.hero header{max-width:1240px;margin:0 auto;padding:0 20px}
+p{max-width:68ch;margin:0 0 14px}
+.topbar{background:#06182b;color:#fff;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;justify-content:space-between;padding:8px max(20px,calc((100% - 1200px)/2))}
+.brand{font-family:Manrope,system-ui,sans-serif;font-weight:800;color:#fff;text-decoration:none;font-size:17px;min-height:44px;display:flex;align-items:center;gap:10px}
+.brand::before{content:"";width:14px;height:14px;border-radius:4px;background:#c1121f;box-shadow:6px 6px 0 #1f5fa8}
+.tnav{display:flex;gap:4px;flex-wrap:wrap}
+.tnav a{color:#c9d6e8;text-decoration:none;padding:10px 14px;border-radius:8px;font-family:Manrope,system-ui,sans-serif;font-weight:600;font-size:15px}
+.tnav a:hover,.tnav a:focus-visible{background:rgba(255,255,255,.12);color:#fff;outline:none}
+.tnav a[aria-current=page]{background:#fff;color:#0a2540}
+.hero{background:radial-gradient(900px 380px at 85% -20%,#1f5fa8 0%,transparent 65%),#0a2540;color:#fff;padding-bottom:90px}
+.hero header{padding-top:52px}
+.kick{display:inline-block;font-size:14px;font-weight:700;color:#ffb3b8;margin-bottom:14px}
+h1{font-size:clamp(34px,5.4vw,54px);line-height:1.05;font-weight:800;margin:0 0 14px;max-width:18ch}
+.lead{font-size:19px;color:#c9d6e8;max-width:60ch}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:22px;margin-top:-58px;position:relative}
+.card{display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:18px;overflow:hidden;text-decoration:none;color:var(--ink);box-shadow:0 22px 54px rgba(10,37,64,.2);transition:transform .15s,box-shadow .15s}
+.card:hover,.card:focus-visible{transform:translateY(-3px);box-shadow:0 28px 60px rgba(10,37,64,.28);outline:none}
+.card:focus-visible{outline:3px solid #c1121f;outline-offset:2px}
+.art{background:var(--band);padding:18px 18px 10px;border-bottom:1px solid var(--line)}
+.art svg{display:block;width:100%;height:auto;color:var(--ink);font-family:Manrope,system-ui,sans-serif}
+.body{padding:20px 22px 22px;display:flex;flex-direction:column;gap:6px;flex:1}
+.eb{align-self:flex-start;font-size:13px;font-weight:700;color:#fff;padding:3px 10px;border-radius:20px}
+.card h2{font-size:24px;line-height:1.15;margin:6px 0 4px;font-weight:800}
+.card ul{margin:6px 0 14px;padding-left:1.1em;color:var(--mute);font-size:16px}
+.go{margin-top:auto;font-weight:700;color:#c1121f}
+section{padding:60px 0 20px}
+h2.sec{font-size:clamp(26px,3.4vw,34px);font-weight:800;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 18px}
+.map{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.map li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.map .n{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;font:800 19px Manrope,sans-serif}
+.map b{font-family:Manrope,sans-serif;font-size:17px}
+.map span.d{display:block;color:var(--mute);font-size:15px}
+.map a{color:var(--P);font-weight:600}
+.st{font:700 13px Manrope,sans-serif;padding:4px 10px;border-radius:20px;white-space:nowrap}
+.done{background:color-mix(in srgb,#15803d 14%,var(--bg));color:light-dark(#15803d,#6fd596)}
+.now{background:#c1121f;color:#fff}
+.later{background:var(--band);color:var(--mute)}
+footer{max-width:1240px;margin:0 auto;padding:30px 20px 50px;color:var(--mute);font-size:14px}
+@media(max-width:600px){.map li{grid-template-columns:44px minmax(0,1fr)}.map .st{grid-column:2;justify-self:start}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}}
+</style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2038%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22bpg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%237b61ff%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%235b3df5%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20x%3D%220%22%20y%3D%225%22%20width%3D%2233%22%20height%3D%2233%22%20rx%3D%229%22%20fill%3D%22url%28%23bpg%29%22/%3E%3Cpath%20d%3D%22M7.5%2015.2c2.9-1.5%205.9-1.4%208.5.4v13.2c-2.6-1.6-5.6-1.8-8.5-.6z%22%20fill%3D%22%23fff%22/%3E%3Cpath%20d%3D%22M25.5%2015.2c-2.9-1.5-5.9-1.4-8.5.4v13.2c2.6-1.6%205.6-1.8%208.5-.6z%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%226%22%20r%3D%224.6%22%20fill%3D%22%23ffc83d%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.6%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="notes.css">
+</head>
+<body>
+<div class="topbar"><a class="brand" href="index.html"><svg class="logo" viewBox="0 0 38 38" aria-hidden="true"><defs><linearGradient id="bpg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b61ff"/><stop offset="1" stop-color="#5b3df5"/></linearGradient></defs><rect x="0" y="5" width="33" height="33" rx="9" fill="url(#bpg)"/><path d="M7.5 15.2c2.9-1.5 5.9-1.4 8.5.4v13.2c-2.6-1.6-5.6-1.8-8.5-.6z" fill="#fff"/><path d="M25.5 15.2c-2.9-1.5-5.9-1.4-8.5.4v13.2c2.6-1.6 5.6-1.8 8.5-.6z" fill="#fff"/><circle class="sun" cx="32" cy="6" r="4.6" fill="#ffc83d" stroke="#fff" stroke-width="1.6"/></svg><span>Brightpath <b>Academy</b></span></a><nav class="tnav" aria-label="Notes"><a href="index.html" aria-current="page">Home</a><a href="nlp-transformers-llm-rag.html">NLP → RAG</a><a href="AI-Concept.html">AI in real time</a></nav></div>
+
+<div class="hero">
+<header>
+<span class="kick">Visual notes · B.E. CSE → AI Engineer</span>
+<h1>Pictures of how modern AI actually works</h1>
+<p class="lead">Each note turns one big idea into diagrams, plain-English explanations and sample outputs, all tied to the code you write in the course.</p>
+</header>
+</div>
+
+<main>
+<div class="cards">
+  <a class="card" href="nlp-transformers-llm-rag.html">
+    <div class="art">
+      <svg viewBox="0 0 400 170" role="img" aria-label="A stack of four layers: NLP at the bottom, then Transformer, LLM and RAG on top.">
+        <rect x="140" y="8" width="120" height="30" rx="6" fill="#e7eff8" stroke="#0b4f8a"/><text x="200" y="28" text-anchor="middle" font-size="13" font-weight="700" fill="#0b4f8a">RAG</text>
+        <rect x="100" y="46" width="200" height="34" rx="6" fill="#c1121f"/><text x="200" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">LLM</text>
+        <rect x="60" y="88" width="280" height="34" rx="6" fill="#0b4f8a"/><text x="200" y="110" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">Transformer</text>
+        <rect x="20" y="130" width="360" height="34" rx="6" fill="currentColor" opacity=".12"/><text x="200" y="152" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">NLP</text>
+      </svg>
+    </div>
+    <div class="body">
+      <span class="eb" style="background:#0b4f8a">Concepts · 6 diagrams</span>
+      <h2>How NLP, Transformers, LLMs and RAG connect</h2>
+      <ul><li>The five-layer stack, and why each layer exists</li><li>Attention, RNN vs Transformer, the generation loop</li><li>The RAG pipeline, plus a cheat sheet and quiz</li></ul>
+      <span class="go">Open note →</span>
+    </div>
+  </a>
+  <a class="card" href="AI-Concept.html">
+    <div class="art">
+      <svg viewBox="0 0 400 170" role="img" aria-label="A message travels from the browser to the backend to the LLM to a GPU, and streams back as tokens.">
+        <defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+        <g font-size="12" font-weight="700" text-anchor="middle">
+          <rect x="6" y="30" width="80" height="70" rx="8" fill="none" stroke="currentColor"/><text x="46" y="70" fill="currentColor">Browser</text>
+          <rect x="110" y="30" width="80" height="70" rx="8" fill="#e7eff8" stroke="#0b4f8a"/><text x="150" y="70" fill="#0b4f8a">FastAPI</text>
+          <rect x="214" y="30" width="80" height="70" rx="8" fill="none" stroke="currentColor"/><text x="254" y="70" fill="currentColor">LLM API</text>
+          <rect x="318" y="30" width="76" height="70" rx="8" fill="#c1121f"/><text x="356" y="70" fill="#fff">GPU</text>
+        </g>
+        <g stroke="currentColor" stroke-width="1.5" marker-end="url(#m)"><line x1="86" y1="50" x2="108" y2="50"/><line x1="190" y1="50" x2="212" y2="50"/><line x1="294" y1="50" x2="316" y2="50"/></g>
+        <g stroke="#c1121f" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#m)"><line x1="318" y1="82" x2="296" y2="82"/><line x1="214" y1="82" x2="192" y2="82"/><line x1="110" y1="82" x2="88" y2="82"/></g>
+        <g font-size="12" fill="#c1121f" font-weight="700"><text x="20" y="135">“You” </text><text x="70" y="135">“'ve” </text><text x="116" y="135">“ attended” </text><text x="200" y="135">“ 36” …</text></g>
+        <text x="20" y="158" font-size="11" fill="currentColor" opacity=".6">tokens stream back one by one</text>
+      </svg>
+    </div>
+    <div class="body">
+      <span class="eb" style="background:#c1121f">Interactive · live demo</span>
+      <h2>How an AI answers in real time</h2>
+      <ul><li>Watch one request travel to a GPU and stream back</li><li>Tokens, prefill and decode, the KV cache, sampling</li><li>Server-sent events, speed, and the full tech stack</li></ul>
+      <span class="go">Open note →</span>
+    </div>
+  </a>
+</div>
+
+<section id="course-map">
+<h2 class="sec">Course map</h2>
+<p class="sub">Where each note fits in the seven modules.</p>
+<ol class="map">
+  <li><span class="n" style="background:#475569">1</span><div><b>LLM basics</b><span class="d">First call, chatbot memory, streaming, structured output, tool use · <a href="AI-Concept.html">AI in real time</a></span></div><span class="st done">Done</span></li>
+  <li><span class="n" style="background:#0b4f8a">2</span><div><b>Prompt engineering</b><span class="d">Clear instructions, few-shot, XML tags, step by step, evals</span></div><span class="st done">Done</span></li>
+  <li><span class="n" style="background:#0f766e">3</span><div><b>RAG</b><span class="d">Embeddings, vector DB, answering from your notes · <a href="nlp-transformers-llm-rag.html#rag">NLP → RAG</a></span></div><span class="st now">Next</span></li>
+  <li><span class="n" style="background:#4338ca">4</span><div><b>Agents</b><span class="d">Multi-step tool loops, planning</span></div><span class="st later">Later</span></li>
+  <li><span class="n" style="background:#be185d">5</span><div><b>Evals</b><span class="d">Test sets, scoring, regressions</span></div><span class="st later">Later</span></li>
+  <li><span class="n" style="background:#c2410c">6</span><div><b>Production</b><span class="d">Cost, latency, caching, monitoring</span></div><span class="st later">Later</span></li>
+  <li><span class="n" style="background:#c1121f">7</span><div><b>ML foundations</b><span class="d">Build a tiny Transformer · <a href="nlp-transformers-llm-rag.html#transformer">NLP → RAG</a></span></div><span class="st later">Later</span></li>
+</ol>
+</section>
+</main>
+<footer class="site-foot">
+<div class="foot-in">
+<div class="fbrand"><a class="brand" href="index.html"><svg class="logo" viewBox="0 0 38 38" aria-hidden="true"><defs><linearGradient id="bpgf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b61ff"/><stop offset="1" stop-color="#5b3df5"/></linearGradient></defs><rect x="0" y="5" width="33" height="33" rx="9" fill="url(#bpgf)"/><path d="M7.5 15.2c2.9-1.5 5.9-1.4 8.5.4v13.2c-2.6-1.6-5.6-1.8-8.5-.6z" fill="#fff"/><path d="M25.5 15.2c-2.9-1.5-5.9-1.4-8.5.4v13.2c2.6-1.6 5.6-1.8 8.5-.6z" fill="#fff"/><circle class="sun" cx="32" cy="6" r="4.6" fill="#ffc83d" stroke="#fff" stroke-width="1.6"/></svg><span>Brightpath <b>Academy</b></span></a>
+<p>Visual notes for becoming an AI engineer: diagrams, plain-English explanations and sample outputs, tied to real code.</p><p class="ftag">From B.E. CSE to AI engineer, one module at a time.</p></div>
+<div class="fcol"><h4>Notes</h4><ul><li><a href="index.html">Home</a></li><li><a href="nlp-transformers-llm-rag.html">NLP, Transformers, LLMs and RAG</a></li><li><a href="AI-Concept.html">How an AI answers in real time</a></li></ul></div><div class="fcol"><h4>Jump to</h4><ul><li><a href="nlp-transformers-llm-rag.html#big-picture">The big picture</a></li><li><a href="nlp-transformers-llm-rag.html#transformer">Transformer and attention</a></li><li><a href="nlp-transformers-llm-rag.html#rag">RAG pipeline</a></li><li><a href="AI-Concept.html#live">Live streaming demo</a></li><li><a href="AI-Concept.html#streaming">Server-sent events</a></li></ul></div><div class="fcol"><h4>Revise</h4><ul><li><a href="index.html#course-map">Course map</a></li><li><a href="nlp-transformers-llm-rag.html#cheat-sheet">Cheat sheet</a></li><li><a href="AI-Concept.html#stack">Tech stack</a></li><li><a href="nlp-transformers-llm-rag.html#quiz">Quiz: NLP → RAG</a></li><li><a href="AI-Concept.html#quiz">Quiz: real-time AI</a></li></ul></div>
+</div>
+<div class="foot-bar"><span>© 2027 Brightpath Academy · AI Engineering Notes</span><span class="fnote">Timings and numbers are illustrative unless marked as measured.</span><button class="totop" type="button">Back to top ↑</button></div>
+</footer>
+<script src="notes.js"></script>
+</body>
+</html>
